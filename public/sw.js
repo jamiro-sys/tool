@@ -1,6 +1,6 @@
 /* Service Worker des OK-Tools: Offline-Ansicht und Push */
-const CACHE = 'ok-tool-v1';
-const OFFLINE = '/offline';
+const CACHE = 'ok-tool-v2';
+const OFFLINE = '/admin/offline';
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, '/img/fcm-logo-negativ.svg'])).then(() => self.skipWaiting()));
@@ -13,12 +13,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+    // Nur das OK-Tool unter /admin, die oeffentliche Webseite laeuft ohne Service Worker
+    if (!new URL(req.url).pathname.startsWith('/admin') && !req.url.includes('/build/') && !req.url.includes('/img/')) return;
 
     // Seiten: zuerst Netz, sonst die zuletzt gesehene Version, sonst Offline-Seite
     if (req.mode === 'navigate') {
         event.respondWith(
             fetch(req).then((res) => {
-                if (res.ok && (new URL(req.url).pathname === '/' )) {
+                if (res.ok && (new URL(req.url).pathname === '/admin')) {
                     const kopie = res.clone();
                     caches.open(CACHE).then((c) => c.put(req, kopie));
                 }
@@ -46,13 +48,13 @@ self.addEventListener('push', (event) => {
         icon: '/img/icon-192.png',
         badge: '/img/badge-72.png',
         tag: daten.tag,
-        data: { url: daten.url || '/' },
+        data: { url: daten.url || '/admin' },
     }));
 });
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const url = event.notification.data?.url || '/';
+    const url = event.notification.data?.url || '/admin';
     event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fenster) => {
         for (const f of fenster) {
             if ('focus' in f) { f.navigate(url); return f.focus(); }

@@ -17,11 +17,11 @@ class Ausgabe extends Model
         'abgeschlossen' => 'Abgeschlossen',
     ];
 
-    protected $fillable = ['turnier_id', 'halle_id', 'saison', 'titel', 'datum_von', 'datum_bis', 'status', 'notizen'];
+    protected $fillable = ['turnier_id', 'halle_id', 'saison', 'titel', 'datum_von', 'datum_bis', 'status', 'notizen', 'auf_webseite', 'webseite_text'];
 
     protected function casts(): array
     {
-        return ['datum_von' => 'date', 'datum_bis' => 'date'];
+        return ['datum_von' => 'date', 'datum_bis' => 'date', 'auf_webseite' => 'boolean'];
     }
 
     /** Die anderen Turniere derselben Saison (z. B. Februar zum Dezember). */
@@ -82,6 +82,37 @@ class Ausgabe extends Model
         }
 
         return $von->locale('de_CH')->isoFormat('D. MMMM YYYY');
+    }
+
+    /** Fuer die Webseite, z. B. "Sa/So, 5./6. Dezember 2026" oder "Sa, 5. Dezember 2026". */
+    public function webseiteDatum(): string
+    {
+        $tage = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+        $von = $this->datum_von;
+        $bis = $this->datum_bis;
+        if ($bis && ! $bis->isSameDay($von)) {
+            return $tage[$von->dayOfWeek].'/'.$tage[$bis->dayOfWeek].', '.$this->datumText();
+        }
+
+        return $tage[$von->dayOfWeek].', '.$this->datumText();
+    }
+
+    /** Link zu Spielplan und Resultaten (turnieragenda.ch), falls am Turnier hinterlegt. */
+    public function spielplanLink(): ?Verknuepfung
+    {
+        return $this->verknuepfungen->firstWhere('werkzeug', 'turnieragenda');
+    }
+
+    /** Turniere, die auf der oeffentlichen Webseite erscheinen. */
+    public function scopeAufWebseite(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->where('auf_webseite', true);
+    }
+
+    /** Noch nicht vorbei (letzter Turniertag heute oder spaeter). */
+    public function istVorbei(): bool
+    {
+        return ($this->datum_bis ?? $this->datum_von)->lt(today());
     }
 
     /** Fortschritt ohne entfallene Aufgaben. */

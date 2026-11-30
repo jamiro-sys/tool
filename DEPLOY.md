@@ -131,7 +131,8 @@ Unter *Admin > System > Push-Schlüssel erzeugen* klicken und die zwei Werte in 
 
 ## Aktuelle Installation
 
-- Adresse: `https://fcmuensterlingen-hallencup.ch` (`www` und `tool.fcmuensterlingen-hallencup.ch` leiten per 301 dorthin)
+- Adresse: `https://fcmuensterlingen-hallencup.ch` zeigt die öffentliche Turnierwebseite, das OK-Tool liegt unter `/admin` (`www` und `tool.fcmuensterlingen-hallencup.ch` leiten per 301 dorthin; alte Tool-Pfade wie `/aufgaben/5` leitet das Tool selbst nach `/admin/...` weiter)
+- `APP_URL` in `shared/.env` ist `https://fcmuensterlingen-hallencup.ch` (ohne `/admin`)
 - Ordner: `/fcmuensterlingen-hallencup.ch/httpdocs` (so sieht ihn SSH). Dieser Pfad steht fest in `.github/workflows/update.yml`, das Secret `DEPLOY_PFAD` wird nicht mehr verwendet
 - Cronjob: `php /fcmuensterlingen-hallencup.ch/httpdocs/current/artisan schedule:run`, alle 5 Minuten
 - Die Subdomain `tool` zeigt auf `/tool.fcmuensterlingen-hallencup.ch/httpdocs`, dort liegt nur eine `.htaccess` mit der Umleitung

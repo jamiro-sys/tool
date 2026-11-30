@@ -165,6 +165,21 @@
             </ul>
         </section>
 
+        <section class="abschnitt mt-10">
+            <h2 class="titel border-b-2 border-rot pb-1 text-xl">09 Turnierwebseite</h2>
+            <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm">
+                <li>Adressen: Die öffentliche Turnierwebseite steht unter der Hauptadresse, das OK-Tool unter <span class="font-bold">/admin</span>. Alte Links ohne /admin leiten automatisch weiter.</li>
+                <li>Kopf: dieselbe Kopfzeile «Anstoss» wie im Tool, als dritte Zeile «FC MÜNSTERLINGEN». Darunter eine nachtblaue Reiterleiste: Turniere, Spielplan, Infos, Sponsoren, Kontakt; ganz rechts «Login» mit Schloss (angemeldet «Zum OK-Tool»). Aktiver Reiter mit roter Linie unten. Am Handy klappt das Menü unter der Kopfzeile auf.</li>
+                <li>Seitentitel: Überzeile in Rot (Label), darunter der Titel in ExtraBold Versalien, gross.</li>
+                <li>Startseite: Titel «Raiffeisen-Hallencup», Begrüssung, ein Tempo-Band in Rot (um 12 Grad geneigt, Text gerade) mit dem nächsten Turnier, darunter die Turnierkarten.</li>
+                <li>Turnierkarte: weiss mit rotem Rand links, Turnierart als rotes Label, Datum «Sa/So, 5./6. Dezember 2026» in der Titelschrift, Halle mit Ort, eigener Text. Unten ein nachtblauer Balken «Spielplan und Resultate» zu turnieragenda.ch.</li>
+                <li>Sponsoren: Hauptsponsor gross mit rotem Rand links, weitere als Logo-Raster auf Weiss. Logos nur als PNG, JPG oder WebP.</li>
+                <li>Fuss: Sponsorenzeile wie im Tool (roter Akzent, «Hauptsponsor», Logo rechts), darunter ein schmales nachtblaues Band mit «Login OK».</li>
+                <li>Leer: Was nicht ausgefüllt ist, erscheint nicht. Fehlt alles, steht ein gelb markierter Satz wie «Die nächsten Turnierdaten folgen».</li>
+                <li>Pflege: im Tool unter Admin > Webseite (Texte, Turniere, Sponsoren, Downloads). Freigegebene Dateien tragen in der Dateiablage die Marke «Auf der Webseite».</li>
+            </ul>
+        </section>
+
         <p class="mt-12 border-t border-nacht/10 pt-3 text-[10px] text-beton">OK Raiffeisen-Hallencup | {{ \App\Models\Einstellung::wertSicher('verein_name', 'FC Münsterlingen') }} | Styleguide Stand {{ $stand }}</p>
     </main>
 </body>

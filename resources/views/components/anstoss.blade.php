@@ -1,14 +1,14 @@
-@props(['ausgabe' => null, 'kompakt' => false])
+@props(['ausgabe' => null, 'kompakt' => false, 'href' => null, 'unter' => null])
 {{-- Kopfzeile "Anstoss" gemaess Styleguide: rote Flaeche, Negativlogo, Titel, Mittellinie und Mittelkreis in Weiss 35 %. Das gewaehlte Turnier steht rechts in der Turnierwahl, nicht im Titel. --}}
 <header {{ $attributes->merge(['class' => 'relative bg-rot text-white']) }}>
     <div class="flex h-[64px] items-stretch sm:h-[76px]">
-        <a href="{{ route('start') }}" class="flex shrink-0 items-center gap-3 pl-4 pr-2 sm:pl-6" aria-label="Zur Startseite">
+        <a href="{{ $href ?? route('start') }}" class="flex shrink-0 items-center gap-3 pl-4 pr-2 sm:pl-6" aria-label="Zur Startseite">
             <img src="{{ asset('img/fcm-logo-negativ.svg') }}" alt="FC Münsterlingen" class="h-[50px] w-auto sm:h-[58px]">
             <span class="flex flex-col leading-none">
                 <span class="text-[9px] font-bold tracking-weit sm:text-[10px]">RAIFFEISEN</span>
                 <span class="text-lg font-extrabold tracking-tight sm:text-[22px]">HALLENCUP</span>
                 {{-- Datum nur bei Drucklisten eines bestimmten Turniers, im Tool steht dort OK-TOOL --}}
-                <span class="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.1em] sm:block">{{ $ausgabe ? $ausgabe->datumText() : 'OK-TOOL' }}</span>
+                <span class="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.1em] sm:block">{{ $unter ?? ($ausgabe ? $ausgabe->datumText() : 'OK-TOOL') }}</span>
             </span>
         </a>
 

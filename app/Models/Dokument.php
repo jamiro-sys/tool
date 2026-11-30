@@ -9,7 +9,12 @@ class Dokument extends Model
 {
     protected $table = 'dokumente';
 
-    protected $fillable = ['ressort_id', 'ordner_id', 'aufgabe_id', 'vorlage_id', 'user_id', 'titel', 'typ', 'pfad', 'original_name', 'groesse', 'mime', 'url'];
+    protected $fillable = ['ressort_id', 'ordner_id', 'aufgabe_id', 'vorlage_id', 'user_id', 'titel', 'typ', 'pfad', 'original_name', 'groesse', 'mime', 'url', 'oeffentlich'];
+
+    protected function casts(): array
+    {
+        return ['oeffentlich' => 'boolean'];
+    }
 
     public function user(): BelongsTo
     {

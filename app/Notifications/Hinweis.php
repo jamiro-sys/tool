@@ -84,7 +84,7 @@ class Hinweis extends Notification implements ShouldQueue
         return [
             'title' => $this->titel,
             'body' => $this->text,
-            'url' => $this->url ?? url('/'),
+            'url' => $this->url ?? route('start'),
             'tag' => $this->ereignis,
         ];
     }
