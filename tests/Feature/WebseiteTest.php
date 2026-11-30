@@ -8,6 +8,8 @@ use App\Models\Halle;
 use App\Models\Sponsor;
 use App\Models\Turnier;
 use App\Models\Verknuepfung;
+use App\Models\WebseiteSeite;
+use App\Support\Textformat;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -116,5 +118,111 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($m)->post(route('admin.webseite.turnier', $a), ['auf_webseite' => 0])->assertForbidden();
         $this->actingAs($m)->post(route('admin.webseite.sponsor'), ['name' => 'X'])->assertForbidden();
         $this->assertTrue($a->fresh()->auf_webseite);
+    }
+
+    public function test_datum_mit_drei_tagen(): void
+    {
+        $a = new Ausgabe(['datum_von' => '2026-12-04', 'datum_bis' => '2026-12-06']);
+        $this->assertSame('Fr bis So, 4. bis 6. Dezember 2026', $a->webseiteDatum());
+        $b = new Ausgabe(['datum_von' => '2026-12-05', 'datum_bis' => '2026-12-06']);
+        $this->assertSame('Sa/So, 5./6. Dezember 2026', $b->webseiteDatum());
+        $c = new Ausgabe(['datum_von' => '2027-01-30', 'datum_bis' => '2027-02-01']);
+        $this->assertSame('Sa bis Mo, 30. Januar bis 1. Februar 2027', $c->webseiteDatum());
+    }
+
+    public function test_textformat_sicher(): void
+    {
+        $html = (string) Textformat::html("## Titel\nZeile mit [Link](https://example.ch) und <script>alert(1)</script>\n\n- eins\n- zwei\n> [Anmelden](https://example.ch/a)\n[Boese](javascript:alert(1))");
+        $this->assertStringContainsString('<h3>Titel</h3>', $html);
+        $this->assertStringContainsString('<a href="https://example.ch" target="_blank" rel="noopener">Link</a>', $html);
+        $this->assertStringContainsString('&lt;script&gt;', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('<li>eins</li><li>zwei</li>', $html);
+        $this->assertStringContainsString('class="knopf-rot"', $html);
+        $this->assertStringNotContainsString('href="javascript', $html);
+    }
+
+    public function test_eigene_seite_internes_hallenturnier(): void
+    {
+        Storage::fake('local');
+        $admin = $this->person('admin');
+        // Seite ist angelegt, aber versteckt und leer
+        $seite = WebseiteSeite::where('slug', 'internes-hallenturnier')->firstOrFail();
+        $this->assertFalse($seite->sichtbar);
+        $this->get('/internes-hallenturnier')->assertNotFound();
+        $this->get(route('webseite.start'))->assertDontSee('Internes Hallenturnier');
+        $this->actingAs($admin)->get('/internes-hallenturnier')->assertOk()->assertSee('Vorschau');
+        auth()->logout();
+
+        // Fuellen, Bild und Download, einschalten
+        Storage::disk('local')->put('dokumente/plan.pdf', '%PDF-1.4 qq');
+        $d = Dokument::create(['titel' => 'Spielplan intern', 'typ' => 'datei', 'pfad' => 'dokumente/plan.pdf', 'mime' => 'application/pdf', 'user_id' => $admin->id]);
+        $this->get(route('webseite.download', $d))->assertNotFound();
+        $this->actingAs($admin)->post(route('admin.webseite.seite.speichern', $seite), [
+            'titel' => 'Internes Hallenturnier', 'slug' => 'internes-hallenturnier', 'inhalt' => "## Wann\nSamstag", 'sichtbar' => 1, 'sortierung' => 25,
+            'bild' => UploadedFile::fake()->image('foto.jpg', 3000, 1500), 'dokumente' => [$d->id],
+        ])->assertSessionHasNoErrors();
+        $seite->refresh();
+        $this->assertTrue($seite->sichtbar);
+        $this->assertStringEndsWith('.jpg', $seite->bild_pfad);
+        // Bild wurde auf hoechstens 2000 px verkleinert
+        $this->assertSame(2000, getimagesizefromstring(Storage::disk('local')->get($seite->bild_pfad))[0]);
+        auth()->logout();
+
+        $this->get('/internes-hallenturnier')->assertOk()->assertSee('<h3>Wann</h3>', false)->assertSee('Spielplan intern')->assertSee(route('webseite.bild', basename($seite->bild_pfad)));
+        $this->get(route('webseite.bild', basename($seite->bild_pfad)))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(route('webseite.download', $d))->assertOk();
+        // Reiter steht zwischen Spielplan (20) und Infos (30)
+        $this->get(route('webseite.start'))->assertSeeInOrder(['Spielplan', 'Internes Hallenturnier', 'Infos']);
+
+        // Reservierte Adressen gehen nicht
+        $this->actingAs($admin)->post(route('admin.webseite.seite.speichern'), ['titel' => 'Infos', 'slug' => 'infos'])->assertSessionHasErrors('slug');
+        $this->actingAs($admin)->post(route('admin.webseite.seite.speichern'), ['titel' => 'Admin'])->assertSessionHasErrors('slug');
+        $this->actingAs($this->person('mitglied'))->post(route('admin.webseite.seite.speichern', $seite), ['titel' => 'X'])->assertForbidden();
+
+        // Loeschen
+        $this->actingAs($admin)->delete(route('admin.webseite.seite.loeschen', $seite));
+        $this->assertNull(WebseiteSeite::find($seite->id));
+        $this->assertNotNull(Dokument::find($d->id));
+    }
+
+    public function test_reiter_ankuendigung_titelbild(): void
+    {
+        Storage::fake('local');
+        $admin = $this->person('admin');
+        $this->actingAs($admin)->post(route('admin.webseite.reiter'), ['reiter' => [
+            'start' => ['name' => 'Hallencup', 'sortierung' => 10], 'spielplan' => ['name' => '', 'sichtbar' => 1, 'sortierung' => 20],
+            'infos' => ['name' => 'Infos & Anfahrt', 'sichtbar' => 1, 'sortierung' => 30], 'sponsoren' => ['sortierung' => 40], 'kontakt' => ['sichtbar' => 1, 'sortierung' => 5],
+        ]])->assertRedirect();
+        auth()->logout();
+        $start = $this->get(route('webseite.start'));
+        $start->assertSeeInOrder(['Kontakt', 'Hallencup', 'Spielplan', 'Infos &amp; Anfahrt'], false);
+        $start->assertDontSee('href="'.route('webseite.sponsoren').'"', false);
+        $this->get(route('webseite.infos'))->assertSee('Infos &amp; Anfahrt', false);
+
+        // Ankuendigung
+        $this->actingAs($admin)->post(route('admin.webseite.ankuendigung'), ['aktiv' => 1, 'text' => ''])->assertSessionHasErrors('text');
+        $this->actingAs($admin)->post(route('admin.webseite.ankuendigung'), ['aktiv' => 1, 'text' => 'Anmeldung offen QQ', 'link' => 'javascript:alert(1)'])->assertSessionHasErrors('link');
+        $this->actingAs($admin)->post(route('admin.webseite.ankuendigung'), ['aktiv' => 1, 'text' => 'Anmeldung offen QQ', 'link' => '/kontakt', 'linktext' => 'Melden'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get(route('webseite.spielplan'))->assertSee('data-ankuendigung', false)->assertSee('Anmeldung offen QQ')->assertSee('Melden');
+        $this->actingAs($admin)->post(route('admin.webseite.ankuendigung'), ['aktiv' => 0, 'text' => 'Anmeldung offen QQ']);
+        auth()->logout();
+        $this->get(route('webseite.spielplan'))->assertDontSee('data-ankuendigung', false);
+
+        // Titelbild
+        $this->actingAs($admin)->post(route('admin.webseite.titelbild'), ['bild' => UploadedFile::fake()->image('halle.png', 800, 400)])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get(route('webseite.start'))->assertSee('data-titelbild', false);
+        $this->actingAs($admin)->post(route('admin.webseite.titelbild'), ['entfernen' => 1]);
+        auth()->logout();
+        $this->get(route('webseite.start'))->assertDontSee('data-titelbild', false);
+    }
+
+    public function test_favicon_und_gesundheitscheck(): void
+    {
+        $this->assertGreaterThan(1000, filesize(public_path('favicon.ico')));
+        $this->get(route('webseite.start'))->assertSee('/favicon.ico', false)->assertSee('apple-touch-icon', false);
+        $this->get('/up')->assertOk();
     }
 }

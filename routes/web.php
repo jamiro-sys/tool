@@ -202,6 +202,13 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::post('/webseite/sponsoren/{sponsor?}', [Admin\WebseiteController::class, 'sponsor'])->name('webseite.sponsor');
         Route::delete('/webseite/sponsoren/{sponsor}', [Admin\WebseiteController::class, 'sponsorLoeschen'])->name('webseite.sponsor.loeschen');
         Route::post('/webseite/downloads/{dokument}', [Admin\WebseiteController::class, 'download'])->name('webseite.download');
+        Route::post('/webseite/reiter', [Admin\WebseiteController::class, 'reiter'])->name('webseite.reiter');
+        Route::post('/webseite/ankuendigung', [Admin\WebseiteController::class, 'ankuendigung'])->name('webseite.ankuendigung');
+        Route::post('/webseite/titelbild', [Admin\WebseiteController::class, 'titelbild'])->name('webseite.titelbild');
+        Route::get('/webseite/seiten/neu', [Admin\WebseiteController::class, 'seiteNeu'])->name('webseite.seite.neu');
+        Route::get('/webseite/seiten/{seite}', [Admin\WebseiteController::class, 'seiteBearbeiten'])->name('webseite.seite.bearbeiten');
+        Route::post('/webseite/seiten/{seite?}', [Admin\WebseiteController::class, 'seiteSpeichern'])->name('webseite.seite.speichern');
+        Route::delete('/webseite/seiten/{seite}', [Admin\WebseiteController::class, 'seiteLoeschen'])->name('webseite.seite.loeschen');
 
         Route::get('/protokoll', [Admin\ProtokollController::class, 'index'])->name('protokoll');
         Route::get('/rundmeldungen', [Admin\ProtokollController::class, 'rundmeldungen'])->name('rundmeldungen');
@@ -219,6 +226,7 @@ Route::controller(WebseiteController::class)->name('webseite.')->group(function 
     Route::get('/kontakt', 'kontakt')->name('kontakt');
     Route::get('/downloads/{dokument}', 'download')->name('download');
     Route::get('/sponsoren/{sponsor}/logo', 'logo')->name('logo');
+    Route::get('/bilder/{datei}', 'bild')->where('datei', '[A-Za-z0-9]{24}\.(jpg|png)')->name('bild');
 });
 
 // Alte Adressen des Tools (vor dem Umzug nach /admin) dauerhaft weiterleiten, damit Links in Mails weiter gehen
@@ -228,3 +236,6 @@ Route::get('/admin/{bereich}/{rest?}', fn (string $bereich, ?string $rest = null
 Route::get('/{bereich}/{rest?}', fn (string $bereich, ?string $rest = null) => redirect(
     '/admin/'.$bereich.($rest !== null ? '/'.$rest : '').(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301
 ))->where('bereich', 'anmelden|einladung|passwort-vergessen|passwort-zuruecksetzen|suche|ausgaben|saison|dateien|material|aufgaben|vorlagen|ressorts|dokumente|uebergaben|auswertung|benachrichtigungen|profil|styleguide|neuigkeiten|offline')->where('rest', '.*');
+
+// Eigene Seiten der Webseite, z. B. /internes-hallenturnier (ganz am Schluss, damit feste Adressen Vorrang haben)
+Route::get('/{slug}', [WebseiteController::class, 'seite'])->where('slug', '[a-z0-9]+(-[a-z0-9]+)*')->name('webseite.seite');

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Ausgabe;
 use App\Models\Dokument;
 use App\Models\Sponsor;
+use App\Models\WebseiteSeite;
+use App\Support\WebseiteBild;
 use App\Support\Webseite;
 use Illuminate\Support\Facades\Storage;
 
@@ -54,9 +56,35 @@ class WebseiteController extends Controller
         return view('webseite.kontakt', ['text' => Webseite::text('kontakt'), 'email' => Webseite::email()]);
     }
 
+    public function seite(string $slug)
+    {
+        $seite = WebseiteSeite::where('slug', $slug)->firstOrFail();
+        // Versteckte Seiten sieht nur der Admin als Vorschau
+        abort_unless($seite->sichtbar || auth()->user()?->can('admin'), 404);
+
+        return view('webseite.seite', ['seite' => $seite->load('dokumente')]);
+    }
+
+    public function bild(string $datei)
+    {
+        $pfad = WebseiteBild::ORDNER.'/'.$datei;
+        abort_unless(Storage::disk('local')->exists($pfad), 404);
+
+        return Storage::disk('local')->response($pfad, null, [
+            'Content-Type' => str_ends_with($datei, '.png') ? 'image/png' : 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'public, max-age=604800',
+        ]);
+    }
+
     public function download(Dokument $dokument)
     {
-        abort_unless($dokument->oeffentlich && $dokument->typ === 'datei' && $dokument->pfad && Storage::disk('local')->exists($dokument->pfad), 404);
+        // Freigegeben unter Downloads oder an einer sichtbaren eigenen Seite
+        $anSeite = $dokument->typ === 'datei' && \Illuminate\Support\Facades\DB::table('webseite_seite_dokument')
+            ->join('webseite_seiten', 'webseite_seiten.id', '=', 'webseite_seite_dokument.seite_id')
+            ->where('dokument_id', $dokument->id)->where('webseite_seiten.sichtbar', true)->exists();
+        abort_unless($dokument->oeffentlich || $anSeite, 404);
+        abort_unless($dokument->typ === 'datei' && $dokument->pfad && Storage::disk('local')->exists($dokument->pfad), 404);
         $name = \Illuminate\Support\Str::slug($dokument->titel).'.'.pathinfo($dokument->pfad, PATHINFO_EXTENSION);
         $kopf = ['X-Content-Type-Options' => 'nosniff'];
 
