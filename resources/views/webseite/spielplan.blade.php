@@ -1,5 +1,5 @@
-<x-webseite titel="Spielplan">
-    @include('webseite._kopf', ['ueber' => 'Spielplan und Resultate', 'titel' => 'Spielplan', 'unter' => 'Spielplan, Live-Resultate und Ranglisten findest du für jedes Turnier auf turnieragenda.ch.'])
+<x-webseite :titel="\App\Support\Webseite::name('spielplan')">
+    @include('webseite._kopf', ['ueber' => 'Spielplan und Resultate', 'titel' => \App\Support\Webseite::name('spielplan'), 'unter' => 'Spielplan, Live-Resultate und Ranglisten findest du für jedes Turnier auf turnieragenda.ch.'])
     <section class="mx-auto max-w-6xl space-y-8 px-[6%] md:px-[4%]">
         @if ($kommende->isEmpty() && $vergangene->isEmpty())
             <p class="border-l-4 border-gelb bg-white px-5 py-4 text-sm">Der Spielplan folgt, sobald die Turniere ausgeschrieben sind.</p>

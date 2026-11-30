@@ -9,7 +9,7 @@
                 <span>{{ $a->halle->name }}@if ($a->halle->ort), {{ $a->halle->ort }}@endif</span></p>
         @endif
         @if ($a->webseite_text)
-            <p class="mt-4 whitespace-pre-line text-sm leading-relaxed">{{ $a->webseite_text }}</p>
+            <div class="webtext mt-4">{{ \App\Support\Textformat::html($a->webseite_text) }}</div>
         @endif
     </div>
     @if ($link)

@@ -176,7 +176,13 @@
                 <li>Sponsoren: Hauptsponsor gross mit rotem Rand links, weitere als Logo-Raster auf Weiss. Logos nur als PNG, JPG oder WebP.</li>
                 <li>Fuss: Sponsorenzeile wie im Tool (roter Akzent, «Hauptsponsor», Logo rechts), darunter ein schmales nachtblaues Band mit «Login OK».</li>
                 <li>Leer: Was nicht ausgefüllt ist, erscheint nicht. Fehlt alles, steht ein gelb markierter Satz wie «Die nächsten Turnierdaten folgen».</li>
-                <li>Pflege: im Tool unter Admin > Webseite (Texte, Turniere, Sponsoren, Downloads). Freigegebene Dateien tragen in der Dateiablage die Marke «Auf der Webseite».</li>
+                <li>Pflege: im Tool unter Admin > Webseite (Reiter und Seiten, Ankündigung, Texte und Titelbild, Turniere, Sponsoren, Downloads). Freigegebene Dateien tragen in der Dateiablage die Marke «Auf der Webseite».</li>
+                <li>Eigene Seiten (z. B. Internes Hallenturnier): eigener Reiter, Titel wie die festen Seiten, Bild über die ganze Breite, Text in weisser Fläche mit rotem Rand links, Downloads darunter. Versteckte Seiten zeigt nur die Admin-Vorschau mit gelber Linie.</li>
+                <li>Ankündigung: gelbes Band unter den Reitern, Text in Nachtblau, Link unterstrichen. Gelb nur hier und als Markierung, nie als Textfarbe auf Weiss.</li>
+                <li>Titelbild: eigenes Foto vom Turnier über die ganze Breite über dem Seitentitel, keine Stockfotos.</li>
+                <li>Texte: Zwischentitel in der Titelschrift, Aufzählungen mit rotem Quadrat, Links rot unterstrichen, Knopf-Links als roter Knopf. Fliesstext nie fett.</li>
+                <li>Datum: zwei Tage «Sa/So, 5./6. Dezember 2026», drei und mehr Tage «Fr bis So, 4. bis 6. Dezember 2026».</li>
+                <li>Favicon: das Vereinslogo (Kreis) auf Rot.</li>
             </ul>
         </section>
 

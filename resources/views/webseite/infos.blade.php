@@ -1,5 +1,5 @@
-<x-webseite titel="Infos">
-    @include('webseite._kopf', ['ueber' => 'Infos und Downloads', 'titel' => 'Infos'])
+<x-webseite :titel="\App\Support\Webseite::name('infos')">
+    @include('webseite._kopf', ['ueber' => 'Infos und Downloads', 'titel' => \App\Support\Webseite::name('infos')])
     @php $leer = $hallen->isEmpty() && $texte->filter()->isEmpty() && $downloads->isEmpty(); @endphp
     <section class="mx-auto grid max-w-6xl gap-6 px-[6%] md:grid-cols-2 md:px-[4%]">
         @if ($leer)
@@ -22,7 +22,7 @@
             @if ($texte[$k])
                 <div class="bg-white p-5 sm:p-6">
                     <h2 class="titel text-xl">{{ $ueberschrift }}</h2>
-                    <p class="mt-3 whitespace-pre-line text-sm leading-relaxed">{{ $texte[$k] }}</p>
+                    <div class="webtext mt-3">{{ \App\Support\Textformat::html($texte[$k]) }}</div>
                 </div>
             @endif
         @endforeach

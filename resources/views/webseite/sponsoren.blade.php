@@ -1,5 +1,5 @@
-<x-webseite titel="Sponsoren">
-    @include('webseite._kopf', ['ueber' => 'Danke für die Unterstützung', 'titel' => 'Sponsoren'])
+<x-webseite :titel="\App\Support\Webseite::name('sponsoren')">
+    @include('webseite._kopf', ['ueber' => 'Danke für die Unterstützung', 'titel' => \App\Support\Webseite::name('sponsoren')])
     @php $haupt = $sponsoren->where('hauptsponsor', true); $weitere = $sponsoren->where('hauptsponsor', false); @endphp
     <section class="mx-auto max-w-6xl space-y-8 px-[6%] md:px-[4%]">
         @if ($sponsoren->isEmpty())

@@ -1,12 +1,7 @@
 @props(['titel' => null, 'beschreibung' => null])
 @php
-    $reiter = [
-        'webseite.start' => 'Turniere',
-        'webseite.spielplan' => 'Spielplan',
-        'webseite.infos' => 'Infos',
-        'webseite.sponsoren' => 'Sponsoren',
-        'webseite.kontakt' => 'Kontakt',
-    ];
+    $reiter = \App\Support\Webseite::reiter();
+    $band = \App\Support\Webseite::ankuendigung();
     $haupt = \App\Models\Sponsor::where('hauptsponsor', true)->orderBy('sortierung')->first();
     $eingeloggt = auth()->check();
 @endphp
@@ -18,7 +13,9 @@
     <meta name="theme-color" content="#B8161C">
     <title>{{ $titel ? $titel.' | ' : '' }}Raiffeisen-Hallencup FC Münsterlingen</title>
     <meta name="description" content="{{ $beschreibung ?? 'Raiffeisen-Hallencup des FC Münsterlingen: Turniere, Spielplan, Infos und Sponsoren.' }}">
-    <link rel="icon" href="/img/icon-192.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
     @vite(['resources/css/app.css', 'resources/js/webseite.js'])
 </head>
 <body class="flex min-h-screen flex-col bg-kreide" data-webseite>
@@ -31,22 +28,33 @@
         </x-anstoss>
         {{-- Reiter: am PC als Leiste, am Handy als aufklappbares Menue --}}
         <nav class="bg-nacht text-white" aria-label="Hauptmenü">
-            <ul class="mx-auto hidden max-w-6xl items-stretch px-[4%] md:flex">
-                @foreach ($reiter as $route => $name)
-                    <li><a href="{{ route($route) }}" class="block border-b-4 px-4 py-3 text-xs font-bold uppercase tracking-label {{ request()->routeIs($route) ? 'border-rot' : 'border-transparent text-white/75 hover:text-white' }}" @if (request()->routeIs($route)) aria-current="page" @endif>{{ $name }}</a></li>
+            <ul class="mx-auto hidden max-w-6xl flex-wrap items-stretch px-[4%] md:flex">
+                @foreach ($reiter as $r)
+                    <li><a href="{{ $r['url'] }}" class="block border-b-4 px-4 py-3 text-xs font-bold uppercase tracking-label {{ $r['aktiv'] ? 'border-rot' : 'border-transparent text-white/75 hover:text-white' }}" @if ($r['aktiv']) aria-current="page" @endif>{{ $r['name'] }}</a></li>
                 @endforeach
                 <li class="ml-auto"><a href="{{ route('start') }}" class="flex h-full items-center gap-2 px-4 text-xs font-bold uppercase tracking-label text-white/75 hover:text-white" data-login>
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
                     {{ $eingeloggt ? 'Zum OK-Tool' : 'Login' }}</a></li>
             </ul>
             <ul x-show="menue" x-cloak x-collapse class="divide-y divide-white/10 md:hidden">
-                @foreach ($reiter as $route => $name)
-                    <li><a href="{{ route($route) }}" class="flex items-center gap-3 px-[6%] py-4 text-sm font-bold uppercase tracking-label {{ request()->routeIs($route) ? 'text-white' : 'text-white/75' }}"><span class="h-4 w-1 {{ request()->routeIs($route) ? 'bg-rot' : 'bg-transparent' }}"></span>{{ $name }}</a></li>
+                @foreach ($reiter as $r)
+                    <li><a href="{{ $r['url'] }}" class="flex items-center gap-3 px-[6%] py-4 text-sm font-bold uppercase tracking-label {{ $r['aktiv'] ? 'text-white' : 'text-white/75' }}"><span class="h-4 w-1 {{ $r['aktiv'] ? 'bg-rot' : 'bg-transparent' }}"></span>{{ $r['name'] }}</a></li>
                 @endforeach
                 <li><a href="{{ route('start') }}" class="flex items-center gap-3 px-[6%] py-4 text-sm font-bold uppercase tracking-label text-white/75"><span class="h-4 w-1"></span>{{ $eingeloggt ? 'Zum OK-Tool' : 'Login' }}</a></li>
             </ul>
         </nav>
     </div>
+
+    @if ($band['aktiv'] && $band['text'])
+        <div class="bg-gelb text-nacht" data-ankuendigung>
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[6%] py-2.5 md:px-[4%]">
+                <p class="text-sm font-bold">{{ $band['text'] }}</p>
+                @if ($band['link'])
+                    <a href="{{ $band['link'] }}" class="text-xs font-bold uppercase tracking-label underline underline-offset-4" @if (str_starts_with($band['link'], 'http')) target="_blank" rel="noopener" @endif>{{ $band['linktext'] ?: 'Mehr erfahren' }}</a>
+                @endif
+            </div>
+        </div>
+    @endif
 
     <main class="flex-1">
         {{ $slot }}

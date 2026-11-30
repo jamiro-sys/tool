@@ -91,7 +91,14 @@ class Ausgabe extends Model
         $von = $this->datum_von;
         $bis = $this->datum_bis;
         if ($bis && ! $bis->isSameDay($von)) {
-            return $tage[$von->dayOfWeek].'/'.$tage[$bis->dayOfWeek].', '.$this->datumText();
+            // Zwei Tage: "Sa/So, 5./6. Dezember 2026"; drei und mehr: "Fr bis So, 4. bis 6. Dezember 2026"
+            if ($von->copy()->addDay()->isSameDay($bis)) {
+                return $tage[$von->dayOfWeek].'/'.$tage[$bis->dayOfWeek].', '.$this->datumText();
+            }
+            $ende = $bis->locale('de_CH')->isoFormat('D. MMMM YYYY');
+            $anfang = $von->month === $bis->month ? $von->format('j.') : ($von->year === $bis->year ? $von->locale('de_CH')->isoFormat('D. MMMM') : $von->locale('de_CH')->isoFormat('D. MMMM YYYY'));
+
+            return $tage[$von->dayOfWeek].' bis '.$tage[$bis->dayOfWeek].', '.$anfang.' bis '.$ende;
         }
 
         return $tage[$von->dayOfWeek].', '.$this->datumText();

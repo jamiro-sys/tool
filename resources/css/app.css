@@ -130,3 +130,15 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
 .flatpickr-time { border-top: 1px solid rgba(20,33,61,.1) !important; }
 .flatpickr-time input { font-weight: 700; color: theme('colors.nacht.DEFAULT'); font-size: 16px; }
 .flatpickr-time input:hover, .flatpickr-time input:focus, .flatpickr-time .flatpickr-am-pm:hover { background: theme('colors.kreide'); }
+
+/* Formatierte Texte der Webseite (App\Support\Textformat) */
+@layer components {
+    .webtext { @apply text-sm leading-relaxed sm:text-base; }
+    .webtext > * + * { @apply mt-3; }
+    .webtext h3 { @apply titel pt-2 text-lg; }
+    .webtext ul { @apply space-y-1 pl-1; }
+    .webtext li { @apply relative pl-4; }
+    .webtext li::before { content: ''; @apply absolute left-0 top-[0.6em] h-1.5 w-1.5 bg-rot; }
+    .webtext a:not(.knopf-rot) { @apply font-bold text-rot underline underline-offset-2 hover:text-rot-dunkel; }
+    .webtext .knopf-rot { @apply no-underline; }
+}

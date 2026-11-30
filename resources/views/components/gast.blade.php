@@ -7,7 +7,9 @@
     <meta name="theme-color" content="#B8161C">
     <title>{{ $titel ? $titel.' | ' : '' }}OK-Tool</title>
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/img/icon-192.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="flex min-h-screen flex-col">
