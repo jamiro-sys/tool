@@ -276,5 +276,13 @@ Alpine.start();
 
 /* Service Worker fuer Offline-Ansicht und Push */
 if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    window.addEventListener('load', async () => {
+        // Fruehere Registrierung fuer die ganze Domain entfernen: dort liegt jetzt die oeffentliche Webseite
+        try {
+            for (const reg of await navigator.serviceWorker.getRegistrations()) {
+                if (new URL(reg.scope).pathname === '/') await reg.unregister();
+            }
+        } catch (e) {}
+        navigator.serviceWorker.register('/sw.js', { scope: '/admin/' }).catch(() => {});
+    });
 }

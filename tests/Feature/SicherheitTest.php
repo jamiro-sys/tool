@@ -104,6 +104,6 @@ class SicherheitTest extends OkTestCase
 
         $gesperrt = User::create(['name' => 'Weg QQ', 'email' => 'weg@example.ch', 'rolle' => 'mitglied', 'aktiv' => false, 'einladung_token' => 'tok123']);
         auth()->logout();
-        $this->get('/einladung/tok123')->assertNotFound();
+        $this->get('/admin/einladung/tok123')->assertNotFound();
     }
 }

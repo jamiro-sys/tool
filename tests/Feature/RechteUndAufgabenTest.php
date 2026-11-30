@@ -20,7 +20,7 @@ class RechteUndAufgabenTest extends OkTestCase
 
     public function test_gaeste_werden_zur_anmeldung_geschickt(): void
     {
-        $this->get('/')->assertRedirect(route('anmelden'));
+        $this->get('/admin')->assertRedirect(route('anmelden'));
     }
 
     public function test_anmeldung_und_gesperrter_zugang(): void

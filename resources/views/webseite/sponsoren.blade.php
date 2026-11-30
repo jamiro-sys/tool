@@ -1,0 +1,37 @@
+<x-webseite titel="Sponsoren">
+    @include('webseite._kopf', ['ueber' => 'Danke für die Unterstützung', 'titel' => 'Sponsoren'])
+    @php $haupt = $sponsoren->where('hauptsponsor', true); $weitere = $sponsoren->where('hauptsponsor', false); @endphp
+    <section class="mx-auto max-w-6xl space-y-8 px-[6%] md:px-[4%]">
+        @if ($sponsoren->isEmpty())
+            <p class="border-l-4 border-gelb bg-white px-5 py-4 text-sm">Die Sponsoren werden bald vorgestellt.</p>
+        @endif
+        @foreach ($haupt as $s)
+            <div class="border-l-4 border-rot bg-white p-6 sm:p-8" data-sponsor>
+                <p class="label text-rot">Hauptsponsor</p>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-6">
+                    <h2 class="titel text-2xl sm:text-3xl">{{ $s->name }}</h2>
+                    @if ($s->logo_pfad)<img src="{{ route('webseite.logo', $s) }}" alt="{{ $s->name }}" class="h-16 w-auto max-w-[260px] object-contain sm:h-20">@endif
+                </div>
+                @if ($s->url)<a href="{{ $s->url }}" target="_blank" rel="noopener" class="knopf-rahmen mt-5">Webseite besuchen</a>@endif
+            </div>
+        @endforeach
+        @if ($weitere->isNotEmpty())
+            <div>
+                @if ($haupt->isNotEmpty())<h2 class="titel text-xl">Weitere Sponsoren</h2>@endif
+                <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    @foreach ($weitere as $s)
+                        <li data-sponsor>
+                            <a @if ($s->url) href="{{ $s->url }}" target="_blank" rel="noopener" @endif class="flex h-32 flex-col items-center justify-center gap-2 bg-white p-4 text-center {{ $s->url ? 'hover:outline hover:outline-1 hover:outline-nacht/20' : '' }}">
+                                @if ($s->logo_pfad)
+                                    <img src="{{ route('webseite.logo', $s) }}" alt="{{ $s->name }}" class="max-h-16 w-auto max-w-full object-contain">
+                                @else
+                                    <span class="text-sm font-bold">{{ $s->name }}</span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    </section>
+</x-webseite>

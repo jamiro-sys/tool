@@ -18,8 +18,11 @@ use App\Http\Controllers\SucheController;
 use App\Http\Controllers\UebergabeController;
 use App\Http\Controllers\VerknuepfungController;
 use App\Http\Controllers\VorlageController;
+use App\Http\Controllers\WebseiteController;
 use Illuminate\Support\Facades\Route;
 
+// Das OK-Tool liegt unter /admin, die Hauptadresse gehoert der oeffentlichen Turnierwebseite
+Route::prefix('admin')->group(function () {
 Route::middleware('guest')->group(function () {
     Route::get('/anmelden', [AnmeldungController::class, 'zeige'])->name('anmelden');
     Route::post('/anmelden', [AnmeldungController::class, 'anmelden'])->middleware('throttle:20,1');
@@ -155,7 +158,7 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
     Route::post('/imitieren/beenden', [Admin\PersonenController::class, 'imitierenBeenden'])->name('imitieren.beenden');
 
     // Admin
-    Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware('can:admin')->prefix('verwaltung')->name('admin.')->group(function () {
         Route::get('/personen', [Admin\PersonenController::class, 'index'])->name('personen');
         Route::post('/personen', [Admin\PersonenController::class, 'store']);
         Route::patch('/personen/{person}', [Admin\PersonenController::class, 'update'])->name('personen.update');
@@ -193,8 +196,35 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::post('/hallen/{halle?}', [Admin\EinstellungenController::class, 'halle'])->name('hallen.speichern');
         Route::post('/turniere/{turnier?}', [Admin\EinstellungenController::class, 'turnier'])->name('turniere.speichern');
 
+        Route::get('/webseite', [Admin\WebseiteController::class, 'index'])->name('webseite');
+        Route::post('/webseite/texte', [Admin\WebseiteController::class, 'texte'])->name('webseite.texte');
+        Route::post('/webseite/turniere/{ausgabe}', [Admin\WebseiteController::class, 'turnier'])->name('webseite.turnier');
+        Route::post('/webseite/sponsoren/{sponsor?}', [Admin\WebseiteController::class, 'sponsor'])->name('webseite.sponsor');
+        Route::delete('/webseite/sponsoren/{sponsor}', [Admin\WebseiteController::class, 'sponsorLoeschen'])->name('webseite.sponsor.loeschen');
+        Route::post('/webseite/downloads/{dokument}', [Admin\WebseiteController::class, 'download'])->name('webseite.download');
+
         Route::get('/protokoll', [Admin\ProtokollController::class, 'index'])->name('protokoll');
         Route::get('/rundmeldungen', [Admin\ProtokollController::class, 'rundmeldungen'])->name('rundmeldungen');
         Route::post('/rundmeldungen', [Admin\ProtokollController::class, 'rundmeldungSenden']);
     });
 });
+});
+
+// Oeffentliche Turnierwebseite (ohne Anmeldung)
+Route::controller(WebseiteController::class)->name('webseite.')->group(function () {
+    Route::get('/', 'start')->name('start');
+    Route::get('/spielplan', 'spielplan')->name('spielplan');
+    Route::get('/infos', 'infos')->name('infos');
+    Route::get('/sponsoren', 'sponsoren')->name('sponsoren');
+    Route::get('/kontakt', 'kontakt')->name('kontakt');
+    Route::get('/downloads/{dokument}', 'download')->name('download');
+    Route::get('/sponsoren/{sponsor}/logo', 'logo')->name('logo');
+});
+
+// Alte Adressen des Tools (vor dem Umzug nach /admin) dauerhaft weiterleiten, damit Links in Mails weiter gehen
+Route::get('/admin/{bereich}/{rest?}', fn (string $bereich, ?string $rest = null) => redirect(
+    '/admin/verwaltung/'.$bereich.($rest !== null ? '/'.$rest : '').(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301
+))->where('bereich', 'personen|system|logs|sicherungen|daten|einstellungen|protokoll|rundmeldungen|webseite')->where('rest', '.*');
+Route::get('/{bereich}/{rest?}', fn (string $bereich, ?string $rest = null) => redirect(
+    '/admin/'.$bereich.($rest !== null ? '/'.$rest : '').(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301
+))->where('bereich', 'anmelden|einladung|passwort-vergessen|passwort-zuruecksetzen|suche|ausgaben|saison|dateien|material|aufgaben|vorlagen|ressorts|dokumente|uebergaben|auswertung|benachrichtigungen|profil|styleguide|neuigkeiten|offline')->where('rest', '.*');
