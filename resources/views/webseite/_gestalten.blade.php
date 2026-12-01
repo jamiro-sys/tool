@@ -78,15 +78,7 @@
                         <ul class="mt-1 list-disc pl-4">@foreach (collect($errors->all())->unique() as $fehler)<li>{{ $fehler }}</li>@endforeach</ul></div>
                 @endif
                 <div class="grid gap-4">@include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt, 'dateien' => $dateien])</div>
-                <div class="mt-4 grid gap-4 border-t border-nacht/10 pt-4">
-                    <div><label class="feld-label" for="g{{ $b->id }}_hg">Hintergrund</label>
-                        <select id="g{{ $b->id }}_hg" name="hintergrund" class="feld">@foreach (\App\Support\Bausteine::HINTERGRUENDE as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('hintergrund') : $b->hintergrund) === $k)>{{ $t }}</option>@endforeach</select></div>
-                    @unless (in_array($b->typ, ['hero'], true) || ($b->typ === 'bild' && $b->wert('breite') === 'voll'))
-                        <div><label class="feld-label" for="g{{ $b->id }}_br">Breite</label>
-                            <select id="g{{ $b->id }}_br" name="breite" class="feld">@foreach (\App\Support\Bausteine::BREITEN as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('breite') : $b->breite) === $k)>{{ $t }}</option>@endforeach</select>
-                            <p class="mt-1 text-xs text-beton">Zwei halbe Bausteine nacheinander stehen am PC nebeneinander.</p></div>
-                    @endunless
-                </div>
+                <div class="mt-4 border-t border-nacht/10 pt-4">@include('admin.bausteine._gestaltung', ['b' => $b, 'alt' => $alt, 'id' => 'g'.$b->id])</div>
                 <div class="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-nacht/10 bg-white px-4 py-3">
                     <button class="knopf-rot flex-1">Speichern</button>
                     {{-- Abbrechen verwirft Aenderungen: bei geaendertem Formular Seite neu laden --}}

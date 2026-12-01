@@ -132,7 +132,7 @@ class WebseiteBausteineTest extends OkTestCase
             'titel' => [['ueber' => 'Ueber QQ', 'titel' => "Titel\nQQ", 'text' => 'Einleitung QQ'], [], ['Ueber QQ', 'Titel<br />', 'Einleitung QQ']],
             'text' => [['titel' => 'Text QQ', 'text' => "- Punkt QQ\n> [Anmelden QQ](https://example.ch)"], [], ['Text QQ', '<li>Punkt QQ</li>', 'Anmelden QQ']],
             'bild' => [['breite' => 'schmal', 'text' => 'Unterschrift QQ'], ['bild' => UploadedFile::fake()->image('b.png', 300, 200)], ['Unterschrift QQ', 'data-bild="schmal"']],
-            'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie', 'lg:grid-cols-4']],
+            'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie="raster"', '--n: 4']],
             'video' => [['titel' => 'Video QQ', 'url' => 'https://youtu.be/dQw4w9WgXcQ'], [], ['Video QQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']],
             'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
             'links' => [['titel' => 'Links QQ', 'eintraege' => [['text' => 'Link QQ', 'link' => 'https://example.ch', 'info' => 'Info QQ']]], [], ['Links QQ', 'Link QQ', 'Info QQ', 'data-links']],
@@ -145,6 +145,8 @@ class WebseiteBausteineTest extends OkTestCase
             'kontakt' => [['titel' => 'Kontakt QQ', 'text' => 'Ruf an', 'email' => 'ok@example.ch', 'telefon' => '+41 71 000 00 00'], [], ['Kontakt QQ', 'mailto:ok@example.ch', 'tel:+41710000000']],
             'spalten' => [['titel' => 'Spalten QQ', 'text' => 'Links QQ', 'bild_seite' => 'links', 'knopf_text' => 'Mehr QQ', 'knopf_link' => 'https://example.ch'], ['bild' => UploadedFile::fake()->image('s.jpg')], ['Spalten QQ', 'Mehr QQ', 'data-spalten']],
             'hero' => [['ueber' => 'Banner Ueber', 'titel' => 'Banner QQ', 'text' => 'Kurz QQ', 'knopf_text' => 'Los QQ', 'knopf_link' => '/kontakt', 'hoehe' => 'gross'], [], ['Banner QQ', 'Los QQ', 'data-banner']],
+            'team' => [['titel' => 'Team QQ', 'spalten' => 3, 'form' => 'rund', 'personen' => [['name' => 'Anna QQ', 'rolle' => 'Präsidentin QQ', 'email' => 'anna@example.ch'], ['name' => '', 'rolle' => '']]],
+                ['personen_bild' => [0 => UploadedFile::fake()->image('anna.jpg', 300, 300)]], ['Team QQ', 'Anna QQ', 'Präsidentin QQ', 'data-person', 'rounded-full']],
             'faq' => [['titel' => 'Fragen QQ', 'eintraege' => [['frage' => 'Wann QQ?', 'antwort' => 'Am Samstag QQ'], ['frage' => '', 'antwort' => '']]], [], ['Fragen QQ', '<details', 'Am Samstag QQ']],
             'abstand' => [['groesse' => 'gross', 'linie' => 1], [], ['data-abstand', 'h-20']],
         ];
@@ -206,7 +208,7 @@ class WebseiteBausteineTest extends OkTestCase
         // Editor: Werkzeugleiste ueber formatierten Texten und Liste der eigenen Seiten als Linkziele
         $this->neu($k, 'text');
         $this->actingAs($this->admin())->get(route('admin.webseite.seite.bearbeiten', $seite))->assertOk()
-            ->assertSee('data-werkzeuge', false)->assertSee('<datalist id="webseite-links">', false)->assertSee('value="/links-qq"', false)->assertSee('value="/spielplan"', false);
+            ->assertSee('data-texteditor', false)->assertSee('<datalist id="webseite-links">', false)->assertSee('value="/links-qq"', false)->assertSee('value="/spielplan"', false);
     }
 
     public function test_gestalten_direkt_auf_der_seite(): void

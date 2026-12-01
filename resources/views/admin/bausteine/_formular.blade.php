@@ -1,17 +1,17 @@
 {{-- Felder je Baustein-Typ. $b = Baustein, $alt = dieser Baustein wurde gerade mit Fehlern gesendet --}}
-@php $format = 'Formatieren: '.\App\Support\Textformat::HILFE; $p = ['b' => $b, 'alt' => $alt]; @endphp
+@php $format = 'Text markieren und oben formatieren: Grösse, Farbe, fett, Ausrichtung, Link oder Knopf.'; $p = ['b' => $b, 'alt' => $alt]; @endphp
 <div class="grid gap-4 sm:grid-cols-2">
 @switch($b->typ)
     @case('titel')
         @include('admin.bausteine._feld', $p + ['k' => 'ueber', 'label' => 'Überzeile (rot)', 'max' => 60, 'platzhalter' => 'z.B. FC Münsterlingen'])
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'art' => 'textarea', 'zeilen' => 2, 'max' => 120, 'hilfe' => 'Leer = Name der Seite. Neue Zeile = Zeilenumbruch.'])
-        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Einleitung', 'art' => 'textarea', 'zeilen' => 4, 'max' => 3000, 'hilfe' => $format, 'klasse' => 'sm:col-span-2'])
+        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Einleitung', 'art' => 'textarea', 'zeilen' => 4, 'max' => 3000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._haken', $p + ['k' => 'gross', 'label' => 'Besonders grosser Titel (Startseite)'])
         @break
 
     @case('text')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Zwischentitel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2'])
-        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 10, 'max' => 20000, 'hilfe' => $format, 'klasse' => 'sm:col-span-2',
+        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 10, 'max' => 20000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2',
             'platzhalter' => "## Wann und wo\nSamstag, 9. Januar, Turnhalle ...\n\n- Kategorie 1\n- Kategorie 2\n\n> [Jetzt anmelden](https://...)"])
         @include('admin.bausteine._haken', $p + ['k' => 'akzent', 'label' => 'Roter Rand links'])
         @break
@@ -26,7 +26,11 @@
 
     @case('galerie')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
-        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['raster' => 'Raster (gleich grosse Vorschaubilder)', 'mosaik' => 'Mosaik (ganze Bilder, hoch und quer gemischt)', 'karussell' => 'Karussell (ein grosses Bild, wischen)']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Raster und Mosaik. Beim Karussell: Vorschaubilder darunter.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Bilder pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['fuellen' => 'Fläche füllen (zugeschnitten)', 'ganz' => 'Ganzes Bild zeigen']])
+        @include('admin.bausteine._haken', $p + ['k' => 'auto', 'label' => 'Karussell wechselt von selbst (alle 5 Sekunden)', 'klasse' => 'sm:col-span-2'])
         @php
             $altBilder = $alt ? (array) old('daten.bilder', []) : [];
             $galerie = collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null),
@@ -214,7 +218,7 @@
 
     @case('kontakt')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2'])
-        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 5, 'max' => 5000, 'hilfe' => $format, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Ansprechpersonen im OK'])
+        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 5, 'max' => 5000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Ansprechpersonen im OK'])
         @include('admin.bausteine._feld', $p + ['k' => 'email', 'label' => 'E-Mail', 'art' => 'email', 'max' => 150, 'platzhalter' => 'ok@...'])
         @include('admin.bausteine._feld', $p + ['k' => 'telefon', 'label' => 'Telefon (freiwillig)', 'max' => 40, 'platzhalter' => '+41 71 ...'])
         @break
@@ -222,7 +226,7 @@
     @case('spalten')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'bild_seite', 'label' => 'Bild am PC', 'optionen' => ['rechts' => 'Rechts', 'links' => 'Links']])
-        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 6, 'max' => 5000, 'hilfe' => $format, 'klasse' => 'sm:col-span-2'])
+        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 6, 'max' => 5000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._bild', $p + ['klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /kontakt', 'liste' => true])
@@ -239,9 +243,63 @@
         <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine nachtblaue Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
         @break
 
+    @case('team')
+        @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Unser OK'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Personen pro Zeile am PC', 'optionen' => [2 => '2 (gross)', 3 => '3', 4 => '4', 5 => '5', 6 => '6', 7 => '7', 8 => '8 (klein)'], 'hilfe' => 'Je mehr pro Zeile, desto kleiner die Fotos.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Personen pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'form', 'label' => 'Form der Fotos', 'optionen' => ['quadrat' => 'Quadratisch', 'hoch' => 'Hochformat', 'rund' => 'Rund']])
+        @php
+            $alteBilder = collect((array) $b->wert('personen', []))->pluck('bild')->filter()->all();
+            $personen = collect($alt ? array_values((array) old('daten.personen', [])) : (array) $b->wert('personen', []))
+                ->map(function ($q, $i) use ($alteBilder) {
+                    $bild = in_array($q['bild'] ?? null, $alteBilder, true) ? $q['bild'] : '';
+                    return ['k' => 'p'.$i, 'name' => (string) ($q['name'] ?? ''), 'rolle' => (string) ($q['rolle'] ?? ''), 'text' => (string) ($q['text'] ?? ''),
+                        'email' => (string) ($q['email'] ?? ''), 'telefon' => (string) ($q['telefon'] ?? ''), 'bild' => $bild, 'url' => $bild ? \App\Support\WebseiteBild::url($bild) : '', 'weg' => false];
+                })->values()->all();
+        @endphp
+        <div class="sm:col-span-2" data-team-editor x-data="{ personen: {{ \Illuminate\Support\Js::from($personen) }}, z: {{ count($personen) }},
+                neu() { this.personen.push({ k: 'n' + (this.z++), name: '', rolle: '', text: '', email: '', telefon: '', bild: '', url: '', weg: false }) },
+                schieben(n, d) { const m = n + d; if (m < 0 || m >= this.personen.length) return; this.personen.splice(m, 0, this.personen.splice(n, 1)[0]) } }"
+             x-init="personen.length || neu()">
+            <template x-for="(q, n) in personen" :key="q.k">
+                <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[6rem_1fr]">
+                    <div class="flex flex-col items-start gap-1">
+                        <div class="flex h-24 w-24 items-center justify-center overflow-hidden bg-kreide text-beton">
+                            <img x-show="q.url && !q.weg" :src="q.url" alt="" class="h-full w-full object-cover">
+                            <svg x-show="!q.url || q.weg" class="h-10 w-10" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                        </div>
+                        <label class="cursor-pointer text-xs font-bold text-rot underline">Foto wählen
+                            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" :name="'personen_bild[' + n + ']'" x-on:change="const f = $event.target.files[0]; if (f) { q.url = URL.createObjectURL(f); q.weg = false }"></label>
+                        <button type="button" class="text-xs underline" x-show="q.url && !q.weg" x-on:click="q.weg = true">Foto entfernen</button>
+                        <input type="hidden" :name="'daten[personen][' + n + '][bild]'" :value="q.bild">
+                        <input type="hidden" :name="'daten[personen][' + n + '][bild_entfernen]'" :value="q.weg ? 1 : 0">
+                    </div>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <div><label class="feld-label" :for="'b{{ $b->id }}_tn' + n">Name</label><input :id="'b{{ $b->id }}_tn' + n" type="text" :name="'daten[personen][' + n + '][name]'" x-model="q.name" maxlength="80" class="feld" placeholder="Vorname Name"></div>
+                        <div><label class="feld-label" :for="'b{{ $b->id }}_tr' + n">Funktion</label><input :id="'b{{ $b->id }}_tr' + n" type="text" :name="'daten[personen][' + n + '][rolle]'" x-model="q.rolle" maxlength="80" class="feld" placeholder="z.B. OK-Präsident"></div>
+                        <div class="sm:col-span-2"><label class="feld-label" :for="'b{{ $b->id }}_tt' + n">Kurzer Text (freiwillig)</label><textarea :id="'b{{ $b->id }}_tt' + n" :name="'daten[personen][' + n + '][text]'" x-model="q.text" maxlength="500" rows="2" class="feld font-normal"></textarea></div>
+                        <div><label class="feld-label" :for="'b{{ $b->id }}_te' + n">E-Mail (freiwillig)</label><input :id="'b{{ $b->id }}_te' + n" type="email" :name="'daten[personen][' + n + '][email]'" x-model="q.email" maxlength="150" class="feld"></div>
+                        <div><label class="feld-label" :for="'b{{ $b->id }}_tp' + n">Telefon (freiwillig)</label><input :id="'b{{ $b->id }}_tp' + n" type="text" :name="'daten[personen][' + n + '][telefon]'" x-model="q.telefon" maxlength="40" class="feld"></div>
+                        <div class="flex gap-1 sm:col-span-2">
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="schieben(n, -1)" :disabled="n === 0" aria-label="Nach vorne"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="schieben(n, 1)" :disabled="n === personen.length - 1" aria-label="Nach hinten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
+                            <button type="button" class="knopf-leise knopf-klein px-2 hover:text-rot" x-on:click="personen.splice(n, 1)" aria-label="Person entfernen"><x-icon name="x" class="h-4 w-4" /> Entfernen</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <button type="button" class="label flex items-center gap-1 text-rot" x-show="personen.length < 60" x-on:click="neu()"><x-icon name="plus" class="h-4 w-4" /> Person hinzufügen</button>
+            <p class="mt-1 text-xs text-beton">Fotos: JPG, PNG oder WebP, werden verkleinert, Standortdaten werden entfernt. Nach einem Fehler beim Speichern neu gewählte Fotos bitte nochmals wählen.</p>
+            @if ($alt) @foreach (collect($errors->get('daten.personen.*'))->merge($errors->get('personen_bild.*')) as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
+        </div>
+        @break
+
     @case('faq')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Häufige Fragen'])
-        @php $eintraege = $alt ? array_values((array) old('daten.eintraege', [])) : (array) $b->wert('eintraege', []); @endphp
+        @php
+            $eintraege = $alt ? array_values((array) old('daten.eintraege', [])) : (array) $b->wert('eintraege', []);
+            $eintraege = array_map(fn ($e) => ['frage' => (string) ($e['frage'] ?? ''), 'antwort' => \App\Support\Textformat::fuerEditor($e['antwort'] ?? '')], $eintraege);
+        @endphp
         <div class="sm:col-span-2" x-data="{ eintraege: {{ \Illuminate\Support\Js::from(array_values($eintraege ?: [['frage' => '', 'antwort' => '']])) }} }">
             <template x-for="(e, n) in eintraege" :key="n">
                 <div class="mb-3 space-y-2 border-l-2 border-nacht/10 pl-3">
@@ -249,11 +307,12 @@
                         <div class="flex-1"><label class="feld-label" :for="'b{{ $b->id }}_ff' + n">Frage</label><input :id="'b{{ $b->id }}_ff' + n" type="text" :name="'daten[eintraege][' + n + '][frage]'" x-model="e.frage" maxlength="200" class="feld"></div>
                         <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && eintraege.splice(n - 1, 0, eintraege.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < eintraege.length - 1 && eintraege.splice(n + 1, 0, eintraege.splice(n, 1)[0])" :disabled="n === eintraege.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="eintraege.splice(n, 1)" aria-label="Frage entfernen"><x-icon name="x" class="h-4 w-4" /></button>
                     </div>
-                    <div><label class="feld-label" :for="'b{{ $b->id }}_fa' + n">Antwort</label><textarea :id="'b{{ $b->id }}_fa' + n" :name="'daten[eintraege][' + n + '][antwort]'" x-model="e.antwort" rows="3" maxlength="3000" class="feld font-normal"></textarea></div>
+                    <div><p class="feld-label">Antwort</p><input type="hidden" :name="'daten[eintraege][' + n + '][antwort]'" :value="e.antwort">
+                        @include('admin.bausteine._editor', ['id' => 'b'.$b->id.'_fa', 'aendern' => ['start' => 'e.antwort', 'rueckruf' => '(h) => e.antwort = h'], 'effekt' => 'e.antwort', 'hoehe' => 4])</div>
                 </div>
             </template>
             <button type="button" class="label flex items-center gap-1 text-rot" x-on:click="eintraege.push({ frage: '', antwort: '' })"><x-icon name="plus" class="h-4 w-4" /> Frage hinzufügen</button>
-            <p class="mt-1 text-xs text-beton">Antworten: {{ \App\Support\Textformat::HILFE }}</p>
+            <p class="mt-1 text-xs text-beton">Antworten: Text markieren und oben formatieren.</p>
             @if ($alt) @foreach ($errors->get('daten.eintraege.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
         </div>
         @break

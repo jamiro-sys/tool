@@ -109,9 +109,9 @@
                         </div>
                         <form method="POST" action="{{ route('admin.webseite.turnier', $a) }}" x-show="auf" x-collapse x-cloak class="mt-3 space-y-3">@csrf
                             <label class="flex items-center gap-2 text-sm"><input type="hidden" name="auf_webseite" value="0"><input type="checkbox" name="auf_webseite" value="1" class="h-5 w-5" @checked($a->auf_webseite)> Auf der Webseite zeigen</label>
-                            <div><label class="feld-label" for="wt_{{ $a->id }}">Text auf der Webseite</label>
-                                <textarea id="wt_{{ $a->id }}" name="webseite_text" rows="3" class="feld" maxlength="3000" placeholder="z.B. Kategorien, Spielzeiten, Anmeldeschluss">{{ $a->webseite_text }}</textarea>
-                                <p class="mt-1 text-xs text-beton">Formatieren wie bei den Texten. Der Spielplan-Link kommt aus den Links des Turniers (Werkzeug turnieragenda.ch). <a href="{{ route('ausgaben.show', $a) }}" class="underline">Zum Turnier</a></p></div>
+                            <div><p class="feld-label">Text auf der Webseite</p>
+                                @include('admin.bausteine._editor', ['id' => 'wt_'.$a->id, 'name' => 'webseite_text', 'html' => \App\Support\Textformat::fuerEditor($a->webseite_text), 'hoehe' => 5])
+                                <p class="mt-1 text-xs text-beton">Text markieren und oben formatieren, z.B. Kategorien, Spielzeiten, Anmeldeschluss. Der Spielplan-Link kommt aus den Links des Turniers (Werkzeug turnieragenda.ch). <a href="{{ route('ausgaben.show', $a) }}" class="underline">Zum Turnier</a></p></div>
                             <button class="knopf-rot">Speichern</button>
                         </form>
                     </li>

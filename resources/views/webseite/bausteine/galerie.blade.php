@@ -1,18 +1,65 @@
-{{-- Bildergalerie: Raster, Klick oeffnet die Grossansicht (Pfeile, Wischen, Esc) --}}
+{{-- Bildergalerie: Raster, Mosaik oder Karussell. Klick oeffnet die Grossansicht (Pfeile, Wischen, Esc) --}}
 @php
     $bilder = collect((array) $b->wert('bilder', []))->filter(fn ($x) => ! empty($x['pfad']))->map(fn ($x) => ['url' => \App\Support\WebseiteBild::url($x['pfad']), 'text' => (string) ($x['text'] ?? '')])->values();
-    $raster = ['2' => 'sm:grid-cols-2', '3' => 'sm:grid-cols-3', '4' => 'sm:grid-cols-3 lg:grid-cols-4'][(string) $b->wert('spalten', 3)] ?? 'sm:grid-cols-3';
+    $anzeige = $b->wert('anzeige', 'raster') ?: 'raster';
+    $n = max(2, min(6, (int) $b->wert('spalten', 3)));
+    $nh = max(1, min(3, (int) $b->wert('spalten_handy', 2)));
+    $ganz = $b->wert('karussell_bild') === 'ganz';
+    $pfeil = 'flex h-11 w-11 items-center justify-center bg-nacht/70 text-white hover:bg-nacht';
 @endphp
 @if ($bilder->isNotEmpty())
-    <div x-data="galerie({{ \Illuminate\Support\Js::from($bilder) }})" x-on:keydown.window="taste($event)" data-galerie>
+    <div x-data="galerie({{ \Illuminate\Support\Js::from($bilder) }})" x-on:keydown.window="taste($event)" data-galerie="{{ $anzeige }}">
         @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel mb-4 text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
-        <ul class="grid grid-cols-2 gap-2 {{ $raster }}">
-            @foreach ($bilder as $i => $bild)
-                <li><button type="button" class="group block w-full bg-nacht" x-on:click="oeffnen({{ $i }})" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
-                    <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" loading="lazy" class="aspect-square w-full object-cover transition-opacity group-hover:opacity-90">
-                </button></li>
-            @endforeach
-        </ul>
+        @if ($anzeige === 'karussell')
+            <div x-data="karussell({{ $bilder->count() }}, {{ $b->wert('auto') ? 'true' : 'false' }})" class="relative" role="region" aria-roledescription="Karussell" aria-label="{{ $b->wert('titel') ?: 'Bilder' }}"
+                 x-on:keydown.arrow-right="!offen && kGehe(pos + 1)" x-on:keydown.arrow-left="!offen && kGehe(pos - 1)" x-on:mouseenter="pause = true" x-on:mouseleave="pause = false" x-on:focusin="pause = true" x-on:focusout="pause = false" data-karussell>
+                <div class="relative overflow-hidden bg-nacht" x-on:touchstart.passive="kStart($event)" x-on:touchend.passive="kEnde($event)">
+                    <ul class="karussell-spur" :style="'transform: translateX(-' + (pos * 100) + '%)'">
+                        @foreach ($bilder as $i => $bild)
+                            <li class="relative w-full shrink-0" :aria-hidden="pos !== {{ $i }}">
+                                <button type="button" class="block w-full" x-on:click="oeffnen({{ $i }})" :tabindex="pos === {{ $i }} ? 0 : -1" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
+                                    <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" @if ($i > 1) loading="lazy" @endif class="aspect-[4/3] w-full sm:aspect-[16/9] {{ $ganz ? 'object-contain' : 'object-cover' }}">
+                                </button>
+                                @if ($bild['text'])<p class="pointer-events-none absolute inset-x-0 bottom-0 bg-nacht/75 px-4 py-2 text-sm text-white">{{ $bild['text'] }}</p>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($bilder->count() > 1)
+                        <button type="button" class="{{ $pfeil }} absolute left-2 top-1/2 -translate-y-1/2" x-on:click="kGehe(pos - 1)" aria-label="Vorheriges Bild">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+                        <button type="button" class="{{ $pfeil }} absolute right-2 top-1/2 -translate-y-1/2" x-on:click="kGehe(pos + 1)" aria-label="Nächstes Bild">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+                        <span class="absolute right-2 top-2 bg-nacht/75 px-2 py-1 text-[11px] font-bold uppercase tracking-label text-white" aria-live="polite"><span x-text="pos + 1">1</span> / {{ $bilder->count() }}</span>
+                    @endif
+                </div>
+                @if ($bilder->count() > 1)
+                    {{-- Vorschaubilder zum Springen --}}
+                    <div class="karussell-daumen mt-2 flex gap-2 overflow-x-auto pb-1" x-ref="daumen">
+                        @foreach ($bilder as $i => $bild)
+                            <button type="button" class="shrink-0 bg-nacht" style="width: calc((100% - {{ $n + 1 }} * 0.5rem) / {{ $n + 2 }}); min-width: 4.5rem" x-on:click="kGehe({{ $i }})"
+                                    :class="pos === {{ $i }} ? 'outline outline-2 outline-offset-1 outline-rot' : 'opacity-60 hover:opacity-100'" aria-label="Bild {{ $i + 1 }} zeigen">
+                                <img src="{{ $bild['url'] }}" alt="" loading="lazy" class="aspect-[4/3] w-full object-cover"></button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @elseif ($anzeige === 'mosaik')
+            <ul class="galerie-mosaik" style="--n: {{ $n }}; --nh: {{ $nh }}">
+                @foreach ($bilder as $i => $bild)
+                    <li><button type="button" class="group block w-full bg-nacht" x-on:click="oeffnen({{ $i }})" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
+                        <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" loading="lazy" class="block h-auto w-full transition-opacity group-hover:opacity-90">
+                    </button></li>
+                @endforeach
+            </ul>
+        @else
+            <ul class="galerie-raster" style="--n: {{ $n }}; --nh: {{ $nh }}">
+                @foreach ($bilder as $i => $bild)
+                    <li><button type="button" class="group block w-full bg-nacht" x-on:click="oeffnen({{ $i }})" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
+                        <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" loading="lazy" class="aspect-square w-full object-cover transition-opacity group-hover:opacity-90">
+                    </button></li>
+                @endforeach
+            </ul>
+        @endif
         <div x-show="offen" x-cloak class="fixed inset-0 z-50 flex flex-col bg-nacht text-white" role="dialog" aria-modal="true" aria-label="Bildergalerie"
              x-on:touchstart.passive="wischStart($event)" x-on:touchend.passive="wischEnde($event)">
             <div class="flex items-center justify-between px-4 py-3">

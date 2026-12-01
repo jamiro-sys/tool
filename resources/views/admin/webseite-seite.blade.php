@@ -70,16 +70,7 @@
                                         <p class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs">Bitte prüfen: {{ $errors->first() }}</p>
                                     @endif
                                     @include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt, 'dateien' => $dateien])
-                                    <div class="mt-4 grid gap-4 border-t border-nacht/10 pt-4 sm:grid-cols-2">
-                                        <div><label class="feld-label" for="b{{ $b->id }}_hg">Hintergrund</label>
-                                            <select id="b{{ $b->id }}_hg" name="hintergrund" class="feld">@foreach (\App\Support\Bausteine::HINTERGRUENDE as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('hintergrund') : $b->hintergrund) === $k)>{{ $t }}</option>@endforeach</select>
-                                            <p class="mt-1 text-xs text-beton">Nur Farben aus dem FCM-Styleguide. Auf Nachtblau und Rot wird die Schrift weiss.</p></div>
-                                        @unless (in_array($b->typ, ['hero'], true) || ($b->typ === 'bild' && $b->wert('breite') === 'voll'))
-                                            <div><label class="feld-label" for="b{{ $b->id }}_br">Breite</label>
-                                                <select id="b{{ $b->id }}_br" name="breite" class="feld">@foreach (\App\Support\Bausteine::BREITEN as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('breite') : $b->breite) === $k)>{{ $t }}</option>@endforeach</select>
-                                                <p class="mt-1 text-xs text-beton">Zwei halbe Bausteine nacheinander stehen am PC nebeneinander.</p></div>
-                                        @endunless
-                                    </div>
+                                    <div class="mt-4 border-t border-nacht/10 pt-4">@include('admin.bausteine._gestaltung', ['b' => $b, 'alt' => $alt, 'id' => 'b'.$b->id, 'spalten' => 'sm:grid-cols-2'])</div>
                                     <div class="mt-4 flex flex-wrap items-center gap-3">
                                         <button class="knopf-rot">Speichern</button>
                                         <button type="button" class="knopf-leise" x-on:click="auf = false">Schliessen</button>
