@@ -118,7 +118,7 @@
             @if ($eigene)
                 <form method="POST" action="{{ route('admin.webseite.seite.speichern', $seite->exists ? $seite : null) }}" class="karte space-y-4 p-4">@csrf
                     <p class="titel text-sm">Seite</p>
-                    <div><label class="feld-label" for="titel">Titel und Name des Reiters</label><input id="titel" name="titel" class="feld" required maxlength="60" value="{{ old('titel', $seite->titel) }}" placeholder="z.B. Internes Hallenturnier">@error('titel')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
+                    <div><label class="feld-label" for="titel">Titel und Name des Reiters</label><input id="titel" name="titel" class="feld" required maxlength="30" value="{{ old('titel', $seite->titel) }}" placeholder="z.B. Internes Hallenturnier">@error('titel')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                     <div><label class="feld-label" for="slug">Adresse</label>
                         <div class="flex items-center"><span class="shrink-0 pr-1 text-sm text-beton">/</span><input id="slug" name="slug" class="feld" maxlength="60" value="{{ old('slug', $seite->slug) }}" placeholder="wird aus dem Titel gebildet"></div>
                         @error('slug')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>

@@ -19,5 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Zu grosser Upload: zurueck mit verstaendlicher Meldung statt Fehlerseite 413
+        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            return redirect()->back()->with('warnung', 'Nicht gespeichert: Die Dateien waren zusammen zu gross für den Server. Bitte weniger oder kleinere Dateien auf einmal hochladen.');
+        });
     })->create();

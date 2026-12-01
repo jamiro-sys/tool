@@ -10,11 +10,11 @@ class WebseiteSeite extends Model
 {
     protected $table = 'webseite_seiten';
 
-    protected $fillable = ['titel', 'slug', 'inhalt', 'bild_pfad', 'sichtbar', 'sortierung'];
+    protected $fillable = ['titel', 'slug', 'inhalt', 'bild_pfad', 'sichtbar', 'sortierung', 'frueher'];
 
     protected function casts(): array
     {
-        return ['sichtbar' => 'boolean'];
+        return ['sichtbar' => 'boolean', 'frueher' => 'array'];
     }
 
     public function dokumente(): BelongsToMany

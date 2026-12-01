@@ -27,11 +27,18 @@
     @case('galerie')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4']])
-        <div class="sm:col-span-2" x-data="{ bilder: {{ \Illuminate\Support\Js::from(collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null), 'text' => $x['text'] ?? '', 'weg' => false])) }},
+        @php
+            $altBilder = $alt ? (array) old('daten.bilder', []) : [];
+            $galerie = collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null),
+                'text' => array_key_exists($i, $altBilder) ? (string) ($altBilder[$i]['text'] ?? '') : ($x['text'] ?? ''), 'weg' => (bool) ($altBilder[$i]['entfernen'] ?? false), 'pos' => (int) ($altBilder[$i]['pos'] ?? ($i + 1) * 10)])
+                ->sortBy('pos')->values();
+            $grenzen = \App\Support\Bausteine::uploadGrenzen();
+        @endphp
+        <div class="sm:col-span-2" x-data="{ bilder: {{ \Illuminate\Support\Js::from($galerie) }},
                 hoch(n) { if (n > 0) { const x = this.bilder[n]; this.bilder.splice(n, 1); this.bilder.splice(n - 1, 0, x); } },
                 runter(n) { if (n < this.bilder.length - 1) { const x = this.bilder[n]; this.bilder.splice(n, 1); this.bilder.splice(n + 1, 0, x); } } }">
             <p class="feld-label">Bilder (<span x-text="bilder.filter(x => !x.weg).length"></span>)</p>
-            <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-galerie-bilder>
+            <ul class="grid gap-2" data-galerie-bilder>
                 <template x-for="(bild, n) in bilder" :key="bild.i">
                     <li class="flex gap-2 border border-nacht/10 bg-kreide p-2" :class="bild.weg && 'opacity-40'">
                         <img :src="bild.url" alt="" class="h-16 w-16 shrink-0 object-cover">
@@ -51,8 +58,8 @@
             <p x-show="bilder.length === 0" class="text-xs text-beton">Noch keine Bilder.</p>
             <div class="mt-3">
                 <label class="feld-label" for="b{{ $b->id }}_neue">Bilder hinzufügen (mehrere auf einmal möglich)</label>
-                <input id="b{{ $b->id }}_neue" type="file" name="neue_bilder[]" multiple accept="image/jpeg,image/png,image/webp" class="feld">
-                <p class="mt-1 text-xs text-beton">Bis 40 Bilder pro Mal, JPG, PNG oder WebP. Reihenfolge mit den Pfeilen, Speichern nicht vergessen.</p>
+                <input id="b{{ $b->id }}_neue" type="file" name="neue_bilder[]" multiple accept="image/jpeg,image/png,image/webp" class="feld" data-max-anzahl="{{ $grenzen['anzahl'] }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
+                <p class="mt-1 text-xs text-beton">Bis {{ $grenzen['anzahl'] }} Bilder pro Mal, je höchstens {{ $grenzen['mb'] }} MB, JPG, PNG oder WebP. Mehr Bilder in mehreren Durchgängen. Reihenfolge mit den Pfeilen, Speichern nicht vergessen.</p>
                 @if ($alt) @error('neue_bilder')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @error('neue_bilder.*')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @endif
             </div>
         </div>
@@ -68,11 +75,11 @@
         @php $knoepfe = $alt ? array_values((array) old('daten.knoepfe', [])) : (array) $b->wert('knoepfe', []); @endphp
         <div class="sm:col-span-2" x-data="{ knoepfe: {{ \Illuminate\Support\Js::from(array_values($knoepfe ?: [['text' => '', 'link' => '', 'stil' => 'rot']])) }} }">
             <template x-for="(k, n) in knoepfe" :key="n">
-                <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.5fr_auto_auto]">
+                <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.5fr_auto_auto]" data-eintrag>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kt' + n">Knopftext</label><input :id="'b{{ $b->id }}_kt' + n" type="text" :name="'daten[knoepfe][' + n + '][text]'" x-model="k.text" maxlength="40" class="feld" placeholder="z.B. Jetzt anmelden"></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt" list="webseite-links"></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_ks' + n">Farbe</label><select :id="'b{{ $b->id }}_ks' + n" :name="'daten[knoepfe][' + n + '][stil]'" x-model="k.stil" class="feld"><option value="rot">Rot</option><option value="nacht">Nachtblau</option><option value="rahmen">Rahmen</option></select></div>
-                    <button type="button" class="knopf-leise knopf-klein self-end" x-on:click="knoepfe.splice(n, 1)" aria-label="Knopf entfernen"><x-icon name="x" class="h-4 w-4" /></button>
+                    <div class="flex items-end gap-1"><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && knoepfe.splice(n - 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < knoepfe.length - 1 && knoepfe.splice(n + 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === knoepfe.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="knoepfe.splice(n, 1)" aria-label="Knopf entfernen"><x-icon name="x" class="h-4 w-4" /></button></div>
                 </div>
             </template>
             <button type="button" class="label flex items-center gap-1 text-rot" x-show="knoepfe.length < 4" x-on:click="knoepfe.push({ text: '', link: '', stil: 'rot' })"><x-icon name="plus" class="h-4 w-4" /> Knopf hinzufügen</button>
@@ -90,7 +97,7 @@
                     <div><label class="feld-label" :for="'b{{ $b->id }}_lt' + n">Text</label><input :id="'b{{ $b->id }}_lt' + n" type="text" :name="'daten[eintraege][' + n + '][text]'" x-model="l.text" maxlength="80" class="feld" placeholder="z.B. Spielplan auf turnieragenda.ch"></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_ll' + n">Link</label><input :id="'b{{ $b->id }}_ll' + n" type="text" :name="'daten[eintraege][' + n + '][link]'" x-model="l.link" maxlength="300" class="feld" placeholder="https://, mailto: oder eine Seite wählen" list="webseite-links"></div>
                     <div class="flex items-end gap-1">
-                        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && links.splice(n - 1, 0, links.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
+                        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && links.splice(n - 1, 0, links.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < links.length - 1 && links.splice(n + 1, 0, links.splice(n, 1)[0])" :disabled="n === links.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
                         <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="links.splice(n, 1)" aria-label="Link entfernen"><x-icon name="x" class="h-4 w-4" /></button>
                     </div>
                     <div class="sm:col-span-3"><label class="sr-only" :for="'b{{ $b->id }}_li' + n">Beschreibung</label><input :id="'b{{ $b->id }}_li' + n" type="text" :name="'daten[eintraege][' + n + '][info]'" x-model="l.info" maxlength="160" class="feld min-h-[36px] py-1 text-xs" placeholder="Kurze Beschreibung (freiwillig)"></div>
@@ -156,8 +163,9 @@
                         <li x-show="treffer.length === 0" class="px-3 py-3 text-xs text-beton" x-text="katalog.length === 0 ? 'Die Dateiablage ist noch leer.' : (suche ? 'Keine passende Datei.' : 'Alle Dateien sind schon im Baustein.')"></li>
                     </ul>
                     <label class="feld-label mt-3 block" for="b{{ $b->id }}_neu">Oder neue Dateien hochladen</label>
-                    <input id="b{{ $b->id }}_neu" type="file" name="neue_dateien[]" multiple accept=".{{ implode(',.', \App\Support\Bausteine::DOWNLOAD_ENDUNGEN) }}" class="feld">
-                    <p class="mt-1 text-xs text-beton">Kommen beim Speichern ans Ende der Liste und in die Dateiablage unter Allgemein / Webseite. PDF, Bilder, Word, Excel, PowerPoint, Text, ZIP, bis 50 MB.</p>
+                    @php $grenzen = \App\Support\Bausteine::uploadGrenzen(); @endphp
+                    <input id="b{{ $b->id }}_neu" type="file" name="neue_dateien[]" multiple accept=".{{ implode(',.', \App\Support\Bausteine::DOWNLOAD_ENDUNGEN) }}" class="feld" data-max-anzahl="{{ min(20, $grenzen['anzahl']) }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
+                    <p class="mt-1 text-xs text-beton">Kommen beim Speichern ans Ende der Liste und in die Dateiablage unter Allgemein / Webseite. PDF, Bilder, Word, Excel, PowerPoint, Text, ZIP, bis {{ min(20, $grenzen['anzahl']) }} Dateien pro Mal, je höchstens {{ $grenzen['mb'] }} MB.</p>
                     @if ($alt) @error('neue_dateien')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @foreach ($errors->get('neue_dateien.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
                 </div>
                 <p class="mt-2 text-xs text-beton">Dateien hier sind auf der Webseite herunterladbar, solange Seite und Baustein sichtbar sind. Entfernen nimmt sie nur aus dem Baustein, in der Dateiablage bleiben sie.</p>
@@ -237,13 +245,14 @@
                 <div class="mb-3 space-y-2 border-l-2 border-nacht/10 pl-3">
                     <div class="flex items-end gap-2">
                         <div class="flex-1"><label class="feld-label" :for="'b{{ $b->id }}_ff' + n">Frage</label><input :id="'b{{ $b->id }}_ff' + n" type="text" :name="'daten[eintraege][' + n + '][frage]'" x-model="e.frage" maxlength="200" class="feld"></div>
-                        <button type="button" class="knopf-leise knopf-klein" x-on:click="eintraege.splice(n, 1)" aria-label="Frage entfernen"><x-icon name="x" class="h-4 w-4" /></button>
+                        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && eintraege.splice(n - 1, 0, eintraege.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < eintraege.length - 1 && eintraege.splice(n + 1, 0, eintraege.splice(n, 1)[0])" :disabled="n === eintraege.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="eintraege.splice(n, 1)" aria-label="Frage entfernen"><x-icon name="x" class="h-4 w-4" /></button>
                     </div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_fa' + n">Antwort</label><textarea :id="'b{{ $b->id }}_fa' + n" :name="'daten[eintraege][' + n + '][antwort]'" x-model="e.antwort" rows="3" maxlength="3000" class="feld font-normal"></textarea></div>
                 </div>
             </template>
             <button type="button" class="label flex items-center gap-1 text-rot" x-on:click="eintraege.push({ frage: '', antwort: '' })"><x-icon name="plus" class="h-4 w-4" /> Frage hinzufügen</button>
             <p class="mt-1 text-xs text-beton">Antworten: {{ \App\Support\Textformat::HILFE }}</p>
+            @if ($alt) @foreach ($errors->get('daten.eintraege.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
         </div>
         @break
 

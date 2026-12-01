@@ -2,6 +2,7 @@
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { textWerkzeug } from './textwerkzeug';
+import './dateigrenze';
 
 /* Grossansicht der Galerie: Pfeiltasten, Esc, Wischen */
 Alpine.data('galerie', (bilder) => ({

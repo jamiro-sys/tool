@@ -3,7 +3,7 @@
 @if ($links->isNotEmpty())
     <div data-links>
         @if ($titel)<h2 class="titel mb-4 text-xl">{{ $titel }}</h2>@endif
-        <ul class="divide-y divide-nacht/10 border border-nacht/10 bg-white text-nacht">
+        <ul class="karte-hell divide-y divide-nacht/10 border border-nacht/10 bg-white text-nacht">
             @foreach ($links as $l)
                 @php $extern = (bool) preg_match('#^https?://#i', $l['link']); @endphp
                 <li><a href="{{ $l['link'] }}" class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-kreide sm:px-6" @if ($extern) target="_blank" rel="noopener" @endif>

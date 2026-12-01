@@ -128,9 +128,20 @@ class Webseite
     }
 
     /** Rechtliche Seiten mit Inhalt, fuer die Fusszeile. */
+    /** Hat ein Baustein Inhalt fuer Besucher? Seitentitel und Abstand allein zaehlen nicht. */
+    public static function hatInhalt(\App\Models\WebseiteBlock $b): bool
+    {
+        if (in_array($b->typ, ['titel', 'abstand'], true)) {
+            return false;
+        }
+
+        return trim(strip_tags(view('webseite.bausteine.'.$b->typ, ['b' => $b, 'name' => '', 'erster' => false])->render(), '<img><iframe><a>')) !== '';
+    }
+
     public static function rechtlicheLinks(): array
     {
-        $mitInhalt = rescue(fn () => \App\Models\WebseiteBlock::whereIn('seite', array_keys(self::RECHTLICHES))->where('sichtbar', true)->distinct()->pluck('seite')->all(), [], false);
+        $mitInhalt = rescue(fn () => \App\Models\WebseiteBlock::whereIn('seite', array_keys(self::RECHTLICHES))->where('sichtbar', true)->get()
+            ->filter(fn ($b) => self::hatInhalt($b))->pluck('seite')->unique()->values()->all(), [], false);
 
         return collect(self::RECHTLICHES)->filter(fn ($v, $k) => in_array($k, $mitInhalt, true))->map(fn ($v) => ['name' => $v[1], 'url' => route($v[0])])->values()->all();
     }

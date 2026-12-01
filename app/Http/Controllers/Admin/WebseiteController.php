@@ -46,7 +46,7 @@ class WebseiteController extends Controller
     {
         $daten = $request->validate([
             'reiter' => ['array'],
-            'reiter.*.name' => ['nullable', 'string', 'max:40'],
+            'reiter.*.name' => ['nullable', 'string', 'max:30'],
             'reiter.*.sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
             'seiten' => ['array'],
             'seiten.*.sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
@@ -69,9 +69,9 @@ class WebseiteController extends Controller
     {
         $daten = $request->validate([
             'text' => ['nullable', 'string', 'max:200', 'required_if:aktiv,1'],
-            'link' => ['nullable', 'string', 'max:300', 'regex:#^(https?://\S+|/[a-z0-9/_\-]*)$#i'],
+            'link' => ['nullable', 'string', 'max:300', 'regex:'.\App\Support\Textformat::LINK_MUSTER],
             'linktext' => ['nullable', 'string', 'max:40'],
-        ], ['text.required_if' => 'Für ein sichtbares Band braucht es einen Text.', 'link.regex' => 'Der Link muss mit https:// oder / beginnen.']);
+        ], ['text.required_if' => 'Für ein sichtbares Band braucht es einen Text.', 'link.regex' => \App\Support\Textformat::LINK_FEHLER]);
         Einstellung::setze('webseite.ankuendigung', ['aktiv' => $request->boolean('aktiv'), 'text' => trim((string) ($daten['text'] ?? '')), 'link' => trim((string) ($daten['link'] ?? '')), 'linktext' => trim((string) ($daten['linktext'] ?? ''))]);
 
         return redirect(route('admin.webseite').'#ankuendigung')->with('erfolg', $request->boolean('aktiv') ? 'Ankündigung ist sichtbar.' : 'Ankündigung gespeichert, sie ist ausgeschaltet.');
@@ -118,19 +118,27 @@ class WebseiteController extends Controller
     public function seiteSpeichern(Request $request, ?WebseiteSeite $seite = null)
     {
         $seite = $seite && $seite->exists ? $seite : new WebseiteSeite;
-        $request->merge(['slug' => Str::slug((string) ($request->input('slug') ?: $request->input('titel')))]);
+        // Umlaute wie im Deutschen: Über uns wird ueber-uns
+        $umlaute = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue'];
+        $request->merge(['slug' => Str::slug(strtr((string) ($request->input('slug') ?: $request->input('titel')), $umlaute))]);
         $daten = $request->validate([
-            'titel' => ['required', 'string', 'max:60'],
+            'titel' => ['required', 'string', 'max:30'],
             'slug' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::notIn(self::RESERVIERT), Rule::unique('webseite_seiten', 'slug')->ignore($seite->id)],
             'sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ], ['slug.not_in' => 'Diese Adresse ist schon für einen festen Teil der Webseite vergeben.', 'slug.unique' => 'Diese Adresse hat schon eine andere Seite.']);
+        ], ['slug.not_in' => 'Diese Adresse ist schon für einen festen Teil der Webseite vergeben.', 'slug.unique' => 'Diese Adresse hat schon eine andere Seite.',
+            'slug.required' => 'Bitte einen Titel mit Buchstaben oder Zahlen eingeben.', 'slug.regex' => 'Bitte einen Titel mit Buchstaben oder Zahlen eingeben.', 'titel.max' => 'Der Titel ist auch der Name des Reiters, bitte höchstens 30 Zeichen.']);
 
         $neu = ! $seite->exists;
+        // Alte Adresse merken, damit Links darauf weiter funktionieren
+        if ($seite->exists && $seite->slug !== $daten['slug']) {
+            $seite->frueher = array_values(array_unique([...(array) $seite->frueher, $seite->slug]));
+        }
+        \App\Models\WebseiteSeite::whereJsonContains('frueher', $daten['slug'])->get()->each(fn ($s) => $s->update(['frueher' => array_values(array_diff((array) $s->frueher, [$daten['slug']]))]));
         $seite->fill(['titel' => $daten['titel'], 'slug' => $daten['slug'], 'sortierung' => $daten['sortierung'] ?? 100, 'sichtbar' => $request->boolean('sichtbar')]);
         $seite->save();
         if ($neu) {
             // Jede neue Seite beginnt mit ihrem Titel
-            WebseiteBlock::create(['seite' => 'seite-'.$seite->id, 'typ' => 'titel', 'daten' => ['ueber' => 'FC Münsterlingen'] + Bausteine::standard('titel'), 'sortierung' => 10]);
+            WebseiteBlock::create(['seite' => 'seite-'.$seite->id, 'typ' => 'titel', 'daten' => Bausteine::standard('titel'), 'sortierung' => 10]);
         }
         Aktivitaet::protokolliere('webseite.seite', 'Seite «'.$seite->titel.'» der Webseite gespeichert');
 
@@ -181,7 +189,7 @@ class WebseiteController extends Controller
                     $fehler('Der Link für '.$name.' muss auf '.$hosts[0].' zeigen.');
                 }
             }];
-            $meldungen['social.'.$k.'.url'] = 'Der Link für '.$name.' muss mit https:// beginnen.';
+            $meldungen['social.'.$k.'.url'] = 'Der Link für '.$name.' muss mit https:// oder http:// beginnen.';
         }
         $daten = $request->validate($regeln, $meldungen);
         Einstellung::setze('webseite.kopf', collect(['zeile1', 'zeile2', 'zeile3', 'fuss'])->mapWithKeys(fn ($k) => [$k => trim((string) ($daten[$k] ?? ''))])->all());
@@ -208,7 +216,7 @@ class WebseiteController extends Controller
             'sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
             // Keine SVG: koennen Skripte enthalten
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
-        ], ['logo.mimes' => 'Das Logo muss ein PNG-, JPG- oder WebP-Bild sein.']);
+        ], ['logo.mimes' => 'Das Logo muss ein PNG-, JPG- oder WebP-Bild sein.', 'logo.max' => 'Das Logo ist zu gross (höchstens 4 MB).', 'url.url' => 'Die Webseite muss mit https:// oder http:// beginnen.']);
         $werte = ['name' => $daten['name'], 'url' => $daten['url'] ?? null, 'hauptsponsor' => $request->boolean('hauptsponsor'), 'sortierung' => $daten['sortierung'] ?? 0];
         $sponsor = $sponsor && $sponsor->exists ? tap($sponsor)->update($werte) : Sponsor::create($werte);
         if ($request->hasFile('logo')) {

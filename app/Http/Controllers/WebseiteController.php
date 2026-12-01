@@ -51,7 +51,14 @@ class WebseiteController extends Controller
 
     public function seite(string $slug)
     {
-        $seite = WebseiteSeite::where('slug', $slug)->firstOrFail();
+        $seite = WebseiteSeite::where('slug', $slug)->first();
+        if (! $seite) {
+            // Umbenannte Seite: alte Adresse leitet auf die neue weiter
+            $neu = WebseiteSeite::whereJsonContains('frueher', $slug)->first();
+            abort_unless($neu, 404);
+
+            return redirect()->route('webseite.seite', $neu->slug, 301);
+        }
         // Versteckte Seiten sieht nur der Admin als Vorschau
         abort_unless($seite->sichtbar || auth()->user()?->can('admin'), 404);
 
@@ -62,6 +69,8 @@ class WebseiteController extends Controller
     protected function zeigen(string $schluessel, ?WebseiteSeite $seite = null)
     {
         $admin = (bool) auth()->user()?->can('admin');
+        // Ausgeblendete feste Reiter sind wie versteckte eigene Seiten nur fuer Admins zu sehen
+        abort_unless($admin || $seite || Webseite::seiteSichtbar($schluessel), 404);
         // Gestalten wie bei Wix/Jimdo: Admins bearbeiten direkt auf der Seite (?gestalten=1)
         $gestalten = $admin && request()->boolean('gestalten');
         $bloecke = WebseiteBlock::vonSeite($schluessel);
@@ -72,7 +81,8 @@ class WebseiteController extends Controller
             'bloecke' => $gestalten ? $bloecke->get() : $bloecke->where('sichtbar', true)->get(),
             'meta' => Webseite::meta($schluessel),
             'versteckt' => $seite && ! $seite->sichtbar,
-            'admin' => $admin,
+            // In der Handy-Vorschau (?vorschau=1) wie fuer Besucher, ohne Knopf zum Gestalten
+            'admin' => $admin && ! request()->boolean('vorschau'),
             'gestalten' => $gestalten,
             'dateien' => $gestalten ? Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderBy('titel')->get() : collect(),
         ]);
@@ -96,7 +106,15 @@ class WebseiteController extends Controller
         $anSeite = $dokument->typ === 'datei' && ! $dokument->oeffentlich && Bausteine::dateiFreigegeben($dokument);
         abort_unless($dokument->oeffentlich || $anSeite, 404);
         abort_unless($dokument->typ === 'datei' && $dokument->pfad && Storage::disk('local')->exists($dokument->pfad), 404);
-        $name = \Illuminate\Support\Str::slug($dokument->titel).'.'.pathinfo($dokument->pfad, PATHINFO_EXTENSION);
+        // Eigener Name aus einem Downloads-Baustein, wenn er dort wirklich so heisst
+        $titel = $dokument->titel;
+        $wunsch = trim((string) request('name'));
+        if ($wunsch !== '' && \App\Models\WebseiteBlock::where('typ', 'downloads')->where('sichtbar', true)->get()
+            ->contains(fn ($b) => trim((string) (((array) $b->wert('namen', []))[(string) $dokument->id] ?? '')) === $wunsch)) {
+            $titel = $wunsch;
+        }
+        $endung = pathinfo((string) ($dokument->original_name ?: $dokument->pfad), PATHINFO_EXTENSION) ?: pathinfo($dokument->pfad, PATHINFO_EXTENSION);
+        $name = (\Illuminate\Support\Str::slug(strtr($titel, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue'])) ?: 'datei').'.'.$endung;
         $kopf = ['X-Content-Type-Options' => 'nosniff'];
 
         // PDF und Bilder im Browser zeigen (kein SVG), sonst herunterladen

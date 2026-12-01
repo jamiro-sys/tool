@@ -29,7 +29,7 @@ class WebseiteBild
             imagedestroy($roh);
         }
         // PNG mit Transparenz bleibt PNG (Logos, Grafiken), alles andere wird JPG
-        $png = $datei->getMimeType() === 'image/png';
+        $png = $datei->getMimeType() === 'image/png' || ($datei->getMimeType() === 'image/webp' && self::hatTransparenz($bild));
         ob_start();
         if ($png) {
             imagesavealpha($bild, true);
@@ -45,6 +45,26 @@ class WebseiteBild
         Storage::disk('local')->put($pfad, $inhalt);
 
         return $pfad;
+    }
+
+    /** Hat das Bild durchsichtige Stellen? Dann als PNG speichern, sonst als JPG (kleiner). */
+    protected static function hatTransparenz(\GdImage $bild): bool
+    {
+        if (imageistruecolor($bild) === false) {
+            return imagecolortransparent($bild) >= 0;
+        }
+        $b = imagesx($bild);
+        $h = imagesy($bild);
+        $schritt = max(1, (int) floor(min($b, $h) / 60));
+        for ($y = 0; $y < $h; $y += $schritt) {
+            for ($x = 0; $x < $b; $x += $schritt) {
+                if (((imagecolorat($bild, $x, $y) >> 24) & 0x7F) > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public static function loeschen(?string $pfad): void

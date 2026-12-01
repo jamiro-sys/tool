@@ -6,6 +6,7 @@ import { pushVerwaltung } from './push';
 import './datum';
 import { vorschauStore } from './vorschau';
 import { textWerkzeug } from './textwerkzeug';
+import './dateigrenze';
 
 window.Alpine = Alpine;
 window.diagramm = diagramm;

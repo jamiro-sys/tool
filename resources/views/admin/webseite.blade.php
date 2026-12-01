@@ -25,7 +25,7 @@
                         <li class="grid grid-cols-[auto_1fr] items-end gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto_auto]" data-seite="{{ $r['schluessel'] }}">
                             <div class="col-span-2 sm:col-span-1">
                                 <label class="feld-label" for="reiter_{{ $r['schluessel'] }}">Reiter «{{ $r['standard'] }}»</label>
-                                <input id="reiter_{{ $r['schluessel'] }}" name="reiter[{{ $r['schluessel'] }}][name]" class="feld" maxlength="40" value="{{ $r['name'] !== $r['standard'] ? $r['name'] : '' }}" placeholder="{{ $r['standard'] }}">
+                                <input id="reiter_{{ $r['schluessel'] }}" name="reiter[{{ $r['schluessel'] }}][name]" class="feld" maxlength="30" value="{{ $r['name'] !== $r['standard'] ? $r['name'] : '' }}" placeholder="{{ $r['standard'] }}">
                             </div>
                             <label class="flex min-h-[44px] items-center gap-2 text-sm">
                                 @if ($r['schluessel'] === 'start')
@@ -84,7 +84,7 @@
                 <div class="lg:col-span-3"><label class="feld-label" for="band_text">Text</label><input id="band_text" name="text" class="feld" maxlength="200" value="{{ old('text', $ankuendigung['text']) }}">@error('text')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div class="lg:col-span-2"><label class="feld-label" for="band_link">Link (freiwillig)</label><input id="band_link" name="link" class="feld" maxlength="300" value="{{ old('link', $ankuendigung['link']) }}" placeholder="https:// oder /internes-hallenturnier">@error('link')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div><label class="feld-label" for="band_linktext">Linktext</label><input id="band_linktext" name="linktext" class="feld" maxlength="40" value="{{ old('linktext', $ankuendigung['linktext']) }}" placeholder="Mehr erfahren"></div>
-                <label class="flex items-center gap-2 text-sm lg:col-span-3"><input type="hidden" name="aktiv" value="0"><input type="checkbox" name="aktiv" value="1" class="h-5 w-5" @checked($ankuendigung['aktiv'])> Band anzeigen</label>
+                <label class="flex items-center gap-2 text-sm lg:col-span-3"><input type="hidden" name="aktiv" value="0"><input type="checkbox" name="aktiv" value="1" class="h-5 w-5" @checked(old('aktiv', $ankuendigung['aktiv']))> Band anzeigen</label>
                 <div class="lg:col-span-3"><button class="knopf-rot">Ankündigung speichern</button></div>
             </form>
         </section>
@@ -126,7 +126,7 @@
             <div class="karte-kopf"><h2 class="titel text-sm">Sponsoren</h2><span class="text-xs text-beton">{{ $sponsoren->count() }}</span></div>
             <ul class="divide-y divide-nacht/5">
                 @foreach ($sponsoren as $s)
-                    <li class="px-4 py-3" x-data="{ auf: false }">
+                    <li class="px-4 py-3" x-data="{ auf: {{ (string) old('_sponsor') === (string) $s->id && $errors->any() ? 'true' : 'false' }} }">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 @if ($s->logo_pfad)<img src="{{ route('webseite.logo', $s) }}" alt="" class="h-10 w-16 object-contain">@else<span class="flex h-10 w-16 items-center justify-center bg-kreide text-[10px] text-beton">kein Logo</span>@endif
@@ -142,7 +142,7 @@
                         </div>
                     </li>
                 @endforeach
-                <li class="px-4 py-3" x-data="{ auf: {{ $sponsoren->isEmpty() || $errors->hasAny(['name', 'logo', 'url']) ? 'true' : 'false' }} }">
+                <li class="px-4 py-3" x-data="{ auf: {{ $sponsoren->isEmpty() || (old('_sponsor') === 'neu' && $errors->any()) ? 'true' : 'false' }} }">
                     <button type="button" class="label flex items-center gap-2 text-rot" x-on:click="auf = !auf"><x-icon name="plus" class="h-4 w-4" /> Neuer Sponsor</button>
                     <div x-show="auf" x-collapse class="mt-3">@include('admin._sponsor', ['s' => null])</div>
                 </li>
@@ -152,10 +152,13 @@
         {{-- Downloads --}}
         <section id="downloads" class="karte scroll-mt-28">
             <div class="karte-kopf"><h2 class="titel text-sm">Downloads</h2><span class="text-xs text-beton">Dateien aus der Dateiablage freigeben</span></div>
+            @php $verwendung = \App\Support\Bausteine::downloadVerwendung(); @endphp
+            <p class="px-4 pt-3 text-xs text-beton">«Auf die Webseite» zeigt eine Datei in allen Downloads-Bausteinen mit «Alle freigegebenen». Dateien in einer eigenen Auswahl eines Bausteins sind dort ohnehin herunterladbar.</p>
             <ul class="divide-y divide-nacht/5">
                 @forelse ($dateien as $d)
                     <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                        <span><span class="block text-sm font-bold">{{ $d->titel }}</span><span class="text-xs text-beton">{{ $d->ressort?->name ?? 'Allgemein' }}@if ($d->ordner) / {{ $d->ordner->name }}@endif | {{ strtoupper(pathinfo((string) $d->pfad, PATHINFO_EXTENSION)) }}</span></span>
+                        <span><span class="block text-sm font-bold">{{ $d->titel }}</span><span class="text-xs text-beton">{{ $d->ressort?->name ?? 'Allgemein' }}@if ($d->ordner) / {{ $d->ordner->name }}@endif | {{ $d->endung() }}</span>
+                            @if (! empty($verwendung[$d->id]))<span class="mt-1 block"><span class="marke-rahmen">Im Baustein auf: {{ implode(', ', $verwendung[$d->id]) }}</span></span>@endif</span>
                         <form method="POST" action="{{ route('admin.webseite.download', $d) }}">@csrf
                             <input type="hidden" name="oeffentlich" value="{{ $d->oeffentlich ? 0 : 1 }}">
                             @if ($d->oeffentlich)

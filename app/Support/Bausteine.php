@@ -50,12 +50,13 @@ class Bausteine
     {
         $fest = Webseite::festeReiter()->mapWithKeys(fn ($r) => [parse_url(route($r['route']), PHP_URL_PATH) ?: '/' => $r['name']]);
         $eigene = \App\Models\WebseiteSeite::orderBy('sortierung')->get()->mapWithKeys(fn ($s) => ['/'.$s->slug => $s->titel]);
+        $recht = collect(Webseite::RECHTLICHES)->mapWithKeys(fn ($v) => [parse_url(route($v[0]), PHP_URL_PATH) => $v[1]]);
 
-        return $fest->merge($eigene)->all();
+        return $fest->merge($eigene)->merge($recht)->all();
     }
 
     /** Links: https, http, mailto oder eine Adresse dieser Webseite. */
-    public const LINK = ['nullable', 'string', 'max:300', 'regex:#^(https?://[^\s<>"]+|mailto:[^\s<>"@]+@[^\s<>"]+|/[a-z0-9/_\-]*)$#i'];
+    public const LINK = ['nullable', 'string', 'max:300', 'regex:'.Textformat::LINK_MUSTER];
 
     /** Standardinhalt eines neuen Bausteins. */
     public static function standard(string $typ): array
@@ -106,9 +107,9 @@ class Bausteine
                     $fehler('Nur Links von YouTube oder Vimeo sind möglich, z. B. https://www.youtube.com/watch?v=...');
                 }
             }], 'daten.text' => ['nullable', 'string', 'max:300']],
-            'knopf' => ['daten.knoepfe' => ['nullable', 'array', 'max:4'], 'daten.knoepfe.*.text' => ['nullable', 'string', 'max:40'], 'daten.knoepfe.*.link' => self::LINK,
+            'knopf' => ['daten.knoepfe' => ['nullable', 'array', 'max:4'], 'daten.knoepfe.*.text' => ['nullable', 'string', 'max:40', 'required_with:daten.knoepfe.*.link'], 'daten.knoepfe.*.link' => [...self::LINK, 'required_with:daten.knoepfe.*.text'],
                 'daten.knoepfe.*.stil' => ['nullable', Rule::in(['rot', 'nacht', 'rahmen'])], 'daten.ausrichtung' => ['required', Rule::in(['links', 'mitte'])]],
-            'links' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:30'], 'daten.eintraege.*.text' => ['nullable', 'string', 'max:80'], 'daten.eintraege.*.link' => self::LINK,
+            'links' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:30'], 'daten.eintraege.*.text' => ['nullable', 'string', 'max:80'], 'daten.eintraege.*.link' => [...self::LINK, 'required_with:daten.eintraege.*.text,daten.eintraege.*.info'],
                 'daten.eintraege.*.info' => ['nullable', 'string', 'max:160']],
             'downloads' => $titel + ['daten.quelle' => ['required', Rule::in(['freigegeben', 'auswahl'])], 'daten.dokumente' => ['nullable', 'array', 'max:100'], 'daten.dokumente.*' => ['integer', 'exists:dokumente,id'],
                 'daten.namen' => ['nullable', 'array'], 'daten.namen.*' => ['nullable', 'string', 'max:200'],
@@ -123,10 +124,29 @@ class Bausteine
             'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:5000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
-            'faq' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:40'], 'daten.eintraege.*.frage' => ['nullable', 'string', 'max:200'], 'daten.eintraege.*.antwort' => ['nullable', 'string', 'max:3000']],
+            'faq' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:40'], 'daten.eintraege.*.frage' => ['nullable', 'string', 'max:200', 'required_with:daten.eintraege.*.antwort'], 'daten.eintraege.*.antwort' => ['nullable', 'string', 'max:3000']],
             'abstand' => ['daten.groesse' => ['required', Rule::in(['klein', 'mittel', 'gross'])], 'daten.linie' => ['nullable', 'boolean']],
             default => [],
         };
+    }
+
+    /**
+     * Was der Server pro Speichern wirklich annimmt (PHP max_file_uploads, upload_max_filesize, post_max_size).
+     *
+     * @return array{anzahl: int, mb: int, total_mb: int}
+     */
+    public static function uploadGrenzen(): array
+    {
+        $mb = function (string $wert): int {
+            $wert = trim($wert);
+            $zahl = (float) $wert;
+
+            return (int) floor(match (strtolower(substr($wert, -1))) { 'g' => $zahl * 1024, 'm' => $zahl, 'k' => $zahl / 1024, default => $zahl / 1048576 });
+        };
+        $datei = max(1, $mb((string) ini_get('upload_max_filesize')));
+        $total = max(1, $mb((string) ini_get('post_max_size')));
+
+        return ['anzahl' => max(1, min(40, (int) ini_get('max_file_uploads') ?: 20)), 'mb' => min($datei, $total, 50), 'total_mb' => $total];
     }
 
     /** Dateitypen, die direkt im Baustein Downloads hochgeladen werden duerfen. */
@@ -139,10 +159,20 @@ class Bausteine
         'bild.mimes' => 'Das Bild muss ein JPG-, PNG- oder WebP-Bild sein.',
         'neue_bilder.*.mimes' => 'Alle Bilder müssen JPG-, PNG- oder WebP-Bilder sein.',
         'neue_bilder.max' => 'Höchstens 40 Bilder auf einmal hochladen.',
-        'daten.knoepfe.*.link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
-        'daten.knopf_link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
-        'daten.link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
-        'daten.eintraege.*.link.regex' => 'Jeder Link muss mit https://, mailto: oder / beginnen.',
+        'daten.knoepfe.*.link.regex' => Textformat::LINK_FEHLER,
+        'daten.knopf_link.regex' => Textformat::LINK_FEHLER,
+        'daten.link.regex' => Textformat::LINK_FEHLER,
+        'daten.eintraege.*.link.regex' => Textformat::LINK_FEHLER,
+        'daten.knoepfe.*.text.required_with' => 'Jeder Knopf braucht einen Text.',
+        'daten.knoepfe.*.link.required_with' => 'Jeder Knopf braucht einen Link.',
+        'daten.eintraege.*.link.required_with' => 'Jeder Eintrag braucht einen Link.',
+        'daten.eintraege.*.frage.required_with' => 'Zu jeder Antwort gehört eine Frage.',
+        'daten.lat.between' => 'Breitengrad zwischen -90 und 90, z. B. 47.5821.',
+        'daten.lon.between' => 'Längengrad zwischen -180 und 180, z. B. 9.2510.',
+        'daten.email.email' => 'Bitte eine gültige E-Mail-Adresse eingeben.',
+        'bild.uploaded' => 'Das Bild ist zu gross für den Server. Bitte ein kleineres wählen.',
+        'neue_bilder.*.uploaded' => 'Ein Bild ist zu gross für den Server. Bitte kleinere wählen.',
+        'neue_dateien.*.uploaded' => 'Eine Datei ist zu gross für den Server.',
         'daten.telefon.regex' => 'Die Telefonnummer darf nur Ziffern, Leerzeichen und + enthalten.',
         'daten.datum.required_if' => 'Bitte ein Datum wählen.',
     ];
@@ -264,6 +294,9 @@ class Bausteine
     public static function video(string $url): ?array
     {
         $url = trim($url);
+        if ($url !== '' && ! preg_match('#^[a-z]+://#i', $url)) {
+            $url = 'https://'.$url;
+        }
         if (! preg_match('#^https?://#i', $url)) {
             return null;
         }
@@ -273,7 +306,7 @@ class Bausteine
         parse_str($teile['query'] ?? '', $query);
 
         $id = null;
-        if (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'], true)) {
+        if (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'], true)) {
             if ($pfad === '/watch') {
                 $id = $query['v'] ?? null;
             } elseif (preg_match('#^/(embed|shorts|live|v)/([^/?]+)#', $pfad, $m)) {
@@ -287,7 +320,7 @@ class Bausteine
                 ? ['anbieter' => 'YouTube', 'id' => $id, 'embed' => 'https://www.youtube-nocookie.com/embed/'.$id.'?rel=0']
                 : null;
         }
-        if (in_array($host, ['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'], true) && preg_match('#^/(?:video/)?(\d{5,12})(?:/|$)#', $pfad, $m)) {
+        if (in_array($host, ['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'], true) && preg_match('#^/(?:video/|channels/[^/]+/|groups/[^/]+/videos/|showcase/\d+/video/)?(\d{5,12})(?:/|$)#', $pfad, $m)) {
             return ['anbieter' => 'Vimeo', 'id' => $m[1], 'embed' => 'https://player.vimeo.com/video/'.$m[1].'?dnt=1'];
         }
 
@@ -349,6 +382,26 @@ class Bausteine
     }
 
     /** Ist eine Datei in einem sichtbaren Download-Baustein einer sichtbaren Seite ausgewaehlt? */
+    /**
+     * Wo steht eine Datei in einem Downloads-Baustein (eigene Auswahl)? Dokument-ID => Seitennamen.
+     *
+     * @return array<int, list<string>>
+     */
+    public static function downloadVerwendung(): array
+    {
+        $aus = [];
+        foreach (WebseiteBlock::where('typ', 'downloads')->get() as $b) {
+            if ($b->wert('quelle') !== 'auswahl') {
+                continue;
+            }
+            foreach ((array) $b->wert('dokumente', []) as $id) {
+                $aus[(int) $id][] = Webseite::seitenName($b->seite).($b->sichtbar ? '' : ' (versteckt)');
+            }
+        }
+
+        return array_map(fn ($l) => array_values(array_unique($l)), $aus);
+    }
+
     public static function dateiFreigegeben(Dokument $d): bool
     {
         return WebseiteBlock::where('typ', 'downloads')->where('sichtbar', true)->get()
