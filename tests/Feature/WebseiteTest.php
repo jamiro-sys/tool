@@ -222,7 +222,11 @@ class WebseiteTest extends OkTestCase
     public function test_favicon_und_gesundheitscheck(): void
     {
         $this->assertGreaterThan(1000, filesize(public_path('favicon.ico')));
-        $this->get(route('webseite.start'))->assertSee('/favicon.ico', false)->assertSee('apple-touch-icon', false);
+        $this->get(route('webseite.start'))->assertSee('/favicon.ico?v=2', false)->assertSee('/apple-touch-icon.png?v=2', false)->assertSee('/img/favicon-16.png?v=2', false);
+        // Safari fragt diese Dateien direkt im Hauptordner ab
+        foreach (['apple-touch-icon.png', 'apple-touch-icon-precomposed.png', 'img/favicon-16.png', 'img/favicon-32.png'] as $datei) {
+            $this->assertFileExists(public_path($datei));
+        }
         $this->get('/up')->assertOk();
     }
 }

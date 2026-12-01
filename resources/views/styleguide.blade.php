@@ -182,7 +182,7 @@
                 <li>Titelbild: eigenes Foto vom Turnier über die ganze Breite über dem Seitentitel, keine Stockfotos.</li>
                 <li>Texte: Zwischentitel in der Titelschrift, Aufzählungen mit rotem Quadrat, Links rot unterstrichen, Knopf-Links als roter Knopf. Fliesstext nie fett.</li>
                 <li>Datum: zwei Tage «Sa/So, 5./6. Dezember 2026», drei und mehr Tage «Fr bis So, 4. bis 6. Dezember 2026».</li>
-                <li>Favicon: das Vereinslogo (Kreis) auf Rot.</li>
+                <li>Favicon: das Vereinslogo (Kreis) auf Rot, als favicon.ico, PNG 16 und 32 px und Apple-Symbol 180 px (/apple-touch-icon.png). Bei einem neuen Logo die Versionsnummer ?v= in den Links erhöhen, damit Safari neu lädt.</li>
             </ul>
         </section>
 

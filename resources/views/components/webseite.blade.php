@@ -13,9 +13,10 @@
     <meta name="theme-color" content="#B8161C">
     <title>{{ $titel ? $titel.' | ' : '' }}Raiffeisen-Hallencup FC Münsterlingen</title>
     <meta name="description" content="{{ $beschreibung ?? 'Raiffeisen-Hallencup des FC Münsterlingen: Turniere, Spielplan, Infos und Sponsoren.' }}">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
-    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
     @vite(['resources/css/app.css', 'resources/js/webseite.js'])
 </head>
 <body class="flex min-h-screen flex-col bg-kreide" data-webseite>
