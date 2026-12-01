@@ -1,0 +1,24 @@
+{{-- Countdown bis zum naechsten Turnier oder einem festen Datum. Ohne Ziel in der Zukunft erscheint nichts. --}}
+@php
+    $ziel = \App\Support\Bausteine::countdownZiel($b);
+    $naechstes = $b->wert('ziel') === 'naechstes' ? \App\Support\Bausteine::kommende()->first() : null;
+@endphp
+@if ($ziel)
+    @php
+        $rest = max(0, $ziel->getTimestamp() - now()->getTimestamp());
+        $werte = ['tage' => intdiv($rest, 86400), 'stunden' => intdiv($rest % 86400, 3600), 'minuten' => intdiv($rest % 3600, 60), 'sekunden' => $rest % 60];
+        $kachel = in_array($b->hintergrund, ['nacht', 'rot'], true) ? 'border border-white/30' : 'bg-nacht text-white';
+    @endphp
+    <div x-data="countdown({{ \Illuminate\Support\Js::from($ziel->toIso8601String()) }})" data-countdown>
+        @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
+        @if ($naechstes)<p class="mt-1 text-sm">{{ $naechstes->turnier?->name ?? 'Turnier' }}: {{ $naechstes->webseiteDatum() }}</p>@endif
+        <div class="mt-4 grid max-w-xl grid-cols-4 gap-2">
+            @foreach (['tage' => 'Tage', 'stunden' => 'Std', 'minuten' => 'Min', 'sekunden' => 'Sek'] as $k => $label)
+                <div class="{{ $kachel }} px-1 py-3 text-center sm:py-4">
+                    <span class="zahl block text-3xl sm:text-5xl" x-text="{{ $k }}">{{ $werte[$k] }}</span>
+                    <span class="mt-1 block text-[10px] font-bold uppercase tracking-label opacity-75">{{ $label }}</span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif

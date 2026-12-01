@@ -1,0 +1,31 @@
+{{-- Karte: Hallen der kommenden Turniere oder eine Adresse, mit Karte von OpenStreetMap, wenn Koordinaten da sind --}}
+@php
+    if ($b->wert('quelle') === 'turniere') {
+        $orte = \App\Support\Bausteine::kommende()->pluck('halle')->filter()->unique('id')->map(fn ($h) => ['label' => 'Halle', 'name' => $h->name, 'adresse' => trim($h->adresse.(($h->ort && ! str_contains((string) $h->adresse, $h->ort)) ? "\n".$h->ort : '')), 'lat' => null, 'lon' => null])->values();
+    } else {
+        $orte = collect([['label' => trim((string) $b->wert('titel')) ?: 'Adresse', 'name' => trim((string) $b->wert('name')), 'adresse' => trim((string) $b->wert('adresse')),
+            'lat' => is_numeric($b->wert('lat')) ? (float) $b->wert('lat') : null, 'lon' => is_numeric($b->wert('lon')) ? (float) $b->wert('lon') : null]])
+            ->filter(fn ($o) => $o['name'] !== '' || $o['adresse'] !== '' || $o['lat'] !== null);
+    }
+@endphp
+@if ($orte->isNotEmpty())
+    <div class="space-y-4" data-karte>
+        @foreach ($orte as $o)
+            <div class="karte-hell border-l-4 border-rot bg-white">
+                @if ($o['lat'] !== null && $o['lon'] !== null)
+                    @php $bbox = implode(',', [$o['lon'] - 0.006, $o['lat'] - 0.0035, $o['lon'] + 0.006, $o['lat'] + 0.0035]); @endphp
+                    <iframe src="https://www.openstreetmap.org/export/embed.html?bbox={{ $bbox }}&amp;layer=mapnik&amp;marker={{ $o['lat'] }},{{ $o['lon'] }}" title="Karte {{ $o['name'] }}" class="h-64 w-full border-0 sm:h-80" loading="lazy" referrerpolicy="no-referrer"></iframe>
+                @endif
+                <div class="p-5 sm:p-6">
+                    <p class="label text-rot">{{ $o['label'] }}</p>
+                    @if ($o['name'])<h2 class="titel mt-2 text-2xl">{{ $o['name'] }}</h2>@endif
+                    @if ($o['adresse'])<p class="mt-3 whitespace-pre-line text-sm">{{ $o['adresse'] }}</p>@endif
+                    @php $karte = $o['lat'] !== null && $o['lon'] !== null
+                        ? 'https://www.openstreetmap.org/?mlat='.$o['lat'].'&mlon='.$o['lon'].'#map=17/'.$o['lat'].'/'.$o['lon']
+                        : 'https://www.google.com/maps/search/?api=1&query='.urlencode(trim($o['name'].' '.str_replace("\n", ' ', $o['adresse']))); @endphp
+                    @if ($o['adresse'] || $o['lat'] !== null)<a href="{{ $karte }}" target="_blank" rel="noopener" class="knopf-rahmen mt-4">Auf der Karte zeigen</a>@endif
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endif

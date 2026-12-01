@@ -34,6 +34,10 @@ class Inhalte
                 foreach (self::TABELLEN as $tabelle) {
                     $geloescht += DB::table($tabelle)->delete();
                 }
+                // Bausteine der eigenen Seiten gehen mit den Seiten, die der festen Seiten bleiben wie die Einstellungen
+                if (Schema::hasTable('webseite_bloecke')) {
+                    $geloescht += DB::table('webseite_bloecke')->where('seite', 'like', 'seite-%')->delete();
+                }
             });
         } finally {
             Schema::enableForeignKeyConstraints();

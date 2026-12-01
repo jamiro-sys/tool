@@ -7,26 +7,26 @@
     </x-seitenkopf>
 
     <nav class="mb-6 flex flex-wrap gap-2" aria-label="Bereiche">
-        @foreach (['reiter' => 'Reiter und Seiten', 'ankuendigung' => 'Ankündigung', 'texte' => 'Texte und Titelbild', 'turniere' => 'Turniere', 'sponsoren' => 'Sponsoren', 'downloads' => 'Downloads'] as $id => $name)
+        @foreach (['seiten' => 'Seiten und Reiter', 'kopf' => 'Kopf- und Fusszeile', 'ankuendigung' => 'Ankündigung', 'turniere' => 'Turniere', 'sponsoren' => 'Sponsoren', 'downloads' => 'Downloads'] as $id => $name)
             <a href="#{{ $id }}" class="knopf-rahmen knopf-klein">{{ $name }}</a>
         @endforeach
     </nav>
 
     <div class="space-y-6">
-        {{-- Reiter und eigene Seiten --}}
-        <section id="reiter" class="karte scroll-mt-28">
-            <div class="karte-kopf"><h2 class="titel text-sm">Reiter und Seiten</h2>
+        {{-- Seiten: feste Reiter, eigene Seiten, Impressum und Datenschutz --}}
+        <section id="seiten" class="karte scroll-mt-28">
+            <div class="karte-kopf"><h2 class="titel text-sm">Seiten und Reiter</h2>
                 <a href="{{ route('admin.webseite.seite.neu') }}" class="knopf-rot knopf-klein"><x-icon name="plus" class="h-4 w-4" /> Neue Seite</a></div>
             <form method="POST" action="{{ route('admin.webseite.reiter') }}">@csrf
-                <p class="px-4 pt-3 text-xs text-beton">Reiter erscheinen nach «Position» sortiert, kleine Zahl zuerst. Feste Reiter lassen sich umbenennen, eigene Seiten bearbeitest du über den Stift.</p>
+                <p class="px-4 pt-3 text-xs text-beton">Jede Seite besteht aus Bausteinen (Text, Bilder, Galerie, Video, Turniere, ...). «Bausteine» öffnet den Editor. Reiter erscheinen nach «Position» sortiert, kleine Zahl zuerst.</p>
                 <ul class="divide-y divide-nacht/5">
                     @foreach ($festeReiter as $r)
-                        <li class="grid items-center gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto]">
-                            <div>
+                        <li class="grid grid-cols-[auto_1fr] items-end gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto_auto]" data-seite="{{ $r['schluessel'] }}">
+                            <div class="col-span-2 sm:col-span-1">
                                 <label class="feld-label" for="reiter_{{ $r['schluessel'] }}">Reiter «{{ $r['standard'] }}»</label>
                                 <input id="reiter_{{ $r['schluessel'] }}" name="reiter[{{ $r['schluessel'] }}][name]" class="feld" maxlength="40" value="{{ $r['name'] !== $r['standard'] ? $r['name'] : '' }}" placeholder="{{ $r['standard'] }}">
                             </div>
-                            <label class="flex items-center gap-2 text-sm sm:pt-5">
+                            <label class="flex min-h-[44px] items-center gap-2 text-sm">
                                 @if ($r['schluessel'] === 'start')
                                     <input type="checkbox" checked disabled class="h-5 w-5"> Startseite
                                 @else
@@ -34,20 +34,44 @@
                                 @endif
                             </label>
                             <div class="w-24"><label class="feld-label" for="pos_{{ $r['schluessel'] }}">Position</label><input id="pos_{{ $r['schluessel'] }}" type="number" min="0" max="999" name="reiter[{{ $r['schluessel'] }}][sortierung]" class="feld" value="{{ $r['sortierung'] }}"></div>
+                            <a href="{{ route('admin.webseite.editor', $r['schluessel']) }}" class="knopf-rahmen col-span-2 sm:col-span-1"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl[$r['schluessel']] ?? 0 }}</span></a>
                         </li>
                     @endforeach
                     @foreach ($seiten as $seite)
-                        <li class="grid items-center gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto]" data-eigene-seite>
-                            <div class="flex items-center justify-between gap-2">
-                                <span><span class="label">Eigene Seite</span><span class="block text-sm font-bold">{{ $seite->titel }}</span><span class="text-xs text-beton">/{{ $seite->slug }}@if ($seite->dokumente_count) | {{ $seite->dokumente_count }} {{ $seite->dokumente_count === 1 ? 'Download' : 'Downloads' }}@endif</span></span>
-                                <a href="{{ route('admin.webseite.seite.bearbeiten', $seite) }}" class="knopf-leise knopf-klein"><x-icon name="stift" class="h-4 w-4" /> Bearbeiten</a>
+                        <li class="grid grid-cols-[auto_1fr] items-end gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto_auto]" data-eigene-seite>
+                            <div class="col-span-2 sm:col-span-1">
+                                <span class="label">Eigene Seite</span><span class="block text-sm font-bold">{{ $seite->titel }}</span><span class="text-xs text-beton">/{{ $seite->slug }}</span>
                             </div>
-                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="seiten[{{ $seite->id }}][sichtbar]" value="1" class="h-5 w-5" @checked($seite->sichtbar)> Sichtbar</label>
-                            <div class="w-24"><label class="sr-only" for="spos_{{ $seite->id }}">Position</label><input id="spos_{{ $seite->id }}" type="number" min="0" max="999" name="seiten[{{ $seite->id }}][sortierung]" class="feld" value="{{ $seite->sortierung }}"></div>
+                            <label class="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" name="seiten[{{ $seite->id }}][sichtbar]" value="1" class="h-5 w-5" @checked($seite->sichtbar)> Sichtbar</label>
+                            <div class="w-24"><label class="feld-label" for="spos_{{ $seite->id }}">Position</label><input id="spos_{{ $seite->id }}" type="number" min="0" max="999" name="seiten[{{ $seite->id }}][sortierung]" class="feld" value="{{ $seite->sortierung }}"></div>
+                            <a href="{{ route('admin.webseite.seite.bearbeiten', $seite) }}" class="knopf-rahmen col-span-2 sm:col-span-1"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl['seite-'.$seite->id] ?? 0 }}</span></a>
+                        </li>
+                    @endforeach
+                    @foreach (\App\Support\Webseite::RECHTLICHES as $k => [$route, $rName])
+                        <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-seite="{{ $k }}">
+                            <span><span class="label">Fusszeile</span><span class="block text-sm font-bold">{{ $rName }}</span><span class="text-xs text-beton">{{ ($anzahl[$k] ?? 0) ? 'verlinkt in der Fusszeile' : 'leer, erscheint noch nicht' }}</span></span>
+                            <a href="{{ route('admin.webseite.editor', $k) }}" class="knopf-rahmen"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl[$k] ?? 0 }}</span></a>
                         </li>
                     @endforeach
                 </ul>
                 <div class="border-t border-nacht/10 p-4"><button class="knopf-rot">Reiter speichern</button></div>
+            </form>
+        </section>
+
+        {{-- Kopf- und Fusszeile --}}
+        <section id="kopf" class="karte scroll-mt-28">
+            <div class="karte-kopf"><h2 class="titel text-sm">Kopf- und Fusszeile</h2></div>
+            <form method="POST" action="{{ route('admin.webseite.kopf') }}" class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">@csrf
+                @foreach (['zeile1' => ['Kopfzeile oben (klein)', 30], 'zeile2' => ['Kopfzeile Titel (gross)', 30], 'zeile3' => ['Kopfzeile unten (am PC)', 40]] as $k => [$label, $max])
+                    <div><label class="feld-label" for="kopf_{{ $k }}">{{ $label }}</label><input id="kopf_{{ $k }}" name="{{ $k }}" class="feld" maxlength="{{ $max }}" value="{{ old($k, $kopf[$k] !== \App\Support\Webseite::KOPF_STANDARD[$k] ? $kopf[$k] : '') }}" placeholder="{{ \App\Support\Webseite::KOPF_STANDARD[$k] }}">@error($k)<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
+                @endforeach
+                <div class="sm:col-span-2 lg:col-span-3"><label class="feld-label" for="kopf_fuss">Text in der Fusszeile</label><input id="kopf_fuss" name="fuss" class="feld" maxlength="150" value="{{ old('fuss', $kopf['fuss'] !== \App\Support\Webseite::KOPF_STANDARD['fuss'] ? $kopf['fuss'] : '') }}" placeholder="{{ \App\Support\Webseite::KOPF_STANDARD['fuss'] }}"></div>
+                <p class="text-xs text-beton sm:col-span-2 lg:col-span-3">Leer = Standard. Das Vereinslogo in der Kopfzeile und das Favicon bleiben immer gleich.</p>
+                @foreach (\App\Support\Webseite::SOCIAL as $k => [$sName, $hosts])
+                    <div><label class="feld-label" for="social_{{ $k }}">{{ $sName }}</label><input id="social_{{ $k }}" name="social[{{ $k }}]" type="url" class="feld" maxlength="300" value="{{ old('social.'.$k, $social[$k] ?? '') }}" placeholder="https://{{ $hosts[0] ?? 'www.fcmuensterlingen.ch' }}/...">@error('social.'.$k)<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
+                @endforeach
+                <p class="text-xs text-beton sm:col-span-2 lg:col-span-3">Ausgefüllte Netzwerke erscheinen als Symbol in der Fusszeile. Impressum und Datenschutz bearbeitest du oben unter Seiten.</p>
+                <div class="sm:col-span-2 lg:col-span-3"><button class="knopf-rot">Kopf- und Fusszeile speichern</button></div>
             </form>
         </section>
 
@@ -64,34 +88,6 @@
             </form>
         </section>
 
-        {{-- Texte --}}
-        <section id="texte" class="karte scroll-mt-28">
-            <div class="karte-kopf"><h2 class="titel text-sm">Texte und Titelbild</h2></div>
-            <form method="POST" action="{{ route('admin.webseite.titelbild') }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-4 border-b border-nacht/10 p-4">@csrf
-                @if ($titelbild)<img src="{{ \App\Support\WebseiteBild::url($titelbild) }}" alt="Titelbild" class="h-20 w-36 object-cover">@endif
-                <div class="min-w-[220px] flex-1"><label class="feld-label" for="titelbild">Titelbild der Startseite</label><input id="titelbild" type="file" name="bild" accept="image/jpeg,image/png,image/webp" class="feld">
-                    <p class="mt-1 text-xs text-beton">Ein eigenes Foto vom Turnier, quer. Wird verkleinert, Standortdaten werden entfernt.</p>@error('bild')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
-                <button class="knopf-rot">Hochladen</button>
-                @if ($titelbild)<button name="entfernen" value="1" class="knopf-leise"><x-icon name="loeschen" class="h-4 w-4" /> Entfernen</button>@endif
-            </form>
-            <p class="px-4 pt-3 text-xs text-beton">Formatieren: {{ \App\Support\Textformat::HILFE }}</p>
-            <form method="POST" action="{{ route('admin.webseite.texte') }}" class="grid gap-4 p-4 lg:grid-cols-2">@csrf
-                @foreach (\App\Support\Webseite::TEXTE as $k => [$label, $hilfe])
-                    <div>
-                        <label class="feld-label" for="text_{{ $k }}">{{ $label }}</label>
-                        <textarea id="text_{{ $k }}" name="{{ $k }}" rows="4" class="feld" maxlength="5000">{{ old($k, $texte[$k]) }}</textarea>
-                        <p class="mt-1 text-xs text-beton">{{ $hilfe }}</p>
-                    </div>
-                @endforeach
-                <div>
-                    <label class="feld-label" for="email">E-Mail-Adresse des OK</label>
-                    <input id="email" type="email" name="email" class="feld" value="{{ old('email', $email) }}" placeholder="z.B. ok@fcmuensterlingen-hallencup.ch">
-                    <p class="mt-1 text-xs text-beton">Unter Kontakt als Knopf. Leer lassen, wenn keine Adresse erscheinen soll.</p>
-                    @error('email')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror
-                </div>
-                <div class="lg:col-span-2"><button class="knopf-rot">Texte speichern</button></div>
-            </form>
-        </section>
 
         {{-- Turniere --}}
         <section id="turniere" class="karte scroll-mt-28">
