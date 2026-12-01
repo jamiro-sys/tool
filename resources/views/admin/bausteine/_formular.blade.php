@@ -103,19 +103,65 @@
 
     @case('downloads')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'max' => 120])
-        @include('admin.bausteine._wahl', $p + ['k' => 'quelle', 'label' => 'Welche Dateien?', 'optionen' => ['auswahl' => 'Nur die hier angehakten', 'freigegeben' => 'Alle unter Downloads freigegebenen']])
-        @php $gewaehlt = array_map('intval', $alt ? (array) old('daten.dokumente', []) : (array) $b->wert('dokumente', [])); @endphp
-        <div class="sm:col-span-2">
-            <p class="feld-label">Dateien aus der Dateiablage</p>
-            <ul class="max-h-64 divide-y divide-nacht/5 overflow-y-auto border border-nacht/10">
-                @forelse ($dateien as $d)
-                    <li><label class="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm"><input type="checkbox" name="daten[dokumente][]" value="{{ $d->id }}" class="mt-0.5 h-4 w-4" @checked(in_array($d->id, $gewaehlt, true))>
-                        <span><span class="block font-bold">{{ $d->titel }}</span><span class="text-xs text-beton">{{ $d->ressort?->name ?? 'Allgemein' }}@if ($d->ordner) / {{ $d->ordner->name }}@endif @if ($d->oeffentlich) | freigegeben @endif</span></span></label></li>
-                @empty
-                    <li class="px-3 py-3 text-xs text-beton">Noch keine Dateien in der <a href="{{ route('dateien.index') }}" class="underline">Dateiablage</a>.</li>
-                @endforelse
-            </ul>
-            <p class="mt-1 text-xs text-beton">Angehakte Dateien sind über diese Seite herunterladbar, solange Seite und Baustein sichtbar sind.</p>
+        @php
+            $gewaehlt = array_map('intval', $alt ? (array) old('daten.dokumente', []) : (array) $b->wert('dokumente', []));
+            $namen = $alt ? (array) old('daten.namen', []) : (array) $b->wert('namen', []);
+            $katalog = $dateien->map(fn ($d) => ['id' => $d->id, 'titel' => $d->titel, 'ort' => ($d->ordner ? $d->ordner->pfad() : ($d->ressort?->name ?? 'Allgemein')), 'endung' => $d->endung(), 'frei' => (bool) $d->oeffentlich])->values();
+            $auswahl = collect($gewaehlt)->map(fn ($id) => $katalog->firstWhere('id', $id))->filter()->map(fn ($d) => $d + ['name' => (string) ($namen[(string) $d['id']] ?? $namen[$d['id']] ?? '')])->values();
+            $quelle = $alt ? old('daten.quelle', 'auswahl') : $b->wert('quelle', 'auswahl');
+        @endphp
+        <div class="sm:col-span-2" x-data="{
+                quelle: @js($quelle), auswahl: @js($auswahl), katalog: @js($katalog), suche: '', suchen: false,
+                get treffer() { const q = this.suche.toLowerCase(); return this.katalog.filter(d => !this.auswahl.some(a => a.id === d.id) && (!q || (d.titel + ' ' + d.ort).toLowerCase().includes(q))); },
+                dazu(d) { this.auswahl.push({ ...d, name: '' }); },
+                weg(n) { this.auswahl.splice(n, 1); },
+                hoch(n) { if (n > 0) this.auswahl.splice(n - 1, 0, this.auswahl.splice(n, 1)[0]); },
+                runter(n) { if (n < this.auswahl.length - 1) this.auswahl.splice(n + 1, 0, this.auswahl.splice(n, 1)[0]); },
+            }" data-downloads-editor>
+            <p class="feld-label">Welche Dateien?</p>
+            <div class="mb-3 grid gap-2 sm:grid-cols-2">
+                <label class="flex cursor-pointer items-start gap-2 border border-nacht/20 bg-white px-3 py-2 text-sm has-[:checked]:border-rot has-[:checked]:bg-rot/5"><input type="radio" name="daten[quelle]" value="auswahl" x-model="quelle" class="mt-0.5"> <span><b class="block">Eigene Auswahl</b><span class="text-xs text-beton">Dateien hier zusammenstellen</span></span></label>
+                <label class="flex cursor-pointer items-start gap-2 border border-nacht/20 bg-white px-3 py-2 text-sm has-[:checked]:border-rot has-[:checked]:bg-rot/5"><input type="radio" name="daten[quelle]" value="freigegeben" x-model="quelle" class="mt-0.5"> <span><b class="block">Alle freigegebenen</b><span class="text-xs text-beton">unter Admin > Webseite > Downloads</span></span></label>
+            </div>
+
+            <div x-show="quelle === 'auswahl'">
+                <p class="feld-label">In diesem Baustein (<span x-text="auswahl.length"></span>)</p>
+                <ol class="divide-y divide-nacht/5 border border-nacht/10 bg-white" data-download-auswahl>
+                    <template x-for="(d, n) in auswahl" :key="d.id">
+                        <li class="px-3 py-2">
+                            <input type="hidden" name="daten[dokumente][]" :value="d.id">
+                            <div class="flex items-start gap-2">
+                                <span class="mt-0.5 flex h-7 w-10 shrink-0 items-center justify-center bg-nacht text-[9px] font-extrabold uppercase text-white" x-text="d.endung.substring(0, 4)"></span>
+                                <span class="min-w-0 flex-1"><span class="block text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span><span class="block text-xs text-beton" x-text="d.ort"></span></span>
+                                <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="hoch(n)" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
+                                <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="runter(n)" :disabled="n === auswahl.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
+                                <button type="button" class="knopf-leise knopf-klein px-2 hover:text-rot" x-on:click="weg(n)" aria-label="Aus dem Baustein entfernen" title="Aus dem Baustein entfernen (bleibt in der Dateiablage)"><x-icon name="x" class="h-4 w-4" /></button>
+                            </div>
+                            <input type="text" :name="'daten[namen][' + d.id + ']'" x-model="d.name" maxlength="200" class="feld mt-1 min-h-[34px] py-1 text-xs" :placeholder="'Name auf der Webseite (leer = ' + d.titel + ')'" aria-label="Name auf der Webseite">
+                        </li>
+                    </template>
+                    <li x-show="auswahl.length === 0" class="px-3 py-3 text-xs text-beton">Noch keine Dateien. Unten aus der Dateiablage hinzufügen oder neu hochladen.</li>
+                </ol>
+
+                <div class="mt-3 border border-nacht/10 bg-kreide p-3">
+                    <p class="feld-label">Aus der Dateiablage hinzufügen</p>
+                    <input type="search" x-model="suche" class="feld min-h-[38px] py-1 text-sm" placeholder="Suchen, z. B. Reglement" aria-label="Dateiablage durchsuchen">
+                    <ul class="mt-2 max-h-56 divide-y divide-nacht/5 overflow-y-auto border border-nacht/10 bg-white" data-download-katalog>
+                        <template x-for="d in treffer" :key="d.id">
+                            <li class="flex items-center gap-2 px-3 py-2">
+                                <span class="min-w-0 flex-1"><span class="block text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span><span class="block text-xs text-beton"><span x-text="d.ort"></span> | <span x-text="d.endung"></span></span></span>
+                                <button type="button" class="knopf-rahmen knopf-klein" x-on:click="dazu(d)"><x-icon name="plus" class="h-4 w-4" /> Hinzufügen</button>
+                            </li>
+                        </template>
+                        <li x-show="treffer.length === 0" class="px-3 py-3 text-xs text-beton" x-text="katalog.length === 0 ? 'Die Dateiablage ist noch leer.' : (suche ? 'Keine passende Datei.' : 'Alle Dateien sind schon im Baustein.')"></li>
+                    </ul>
+                    <label class="feld-label mt-3 block" for="b{{ $b->id }}_neu">Oder neue Dateien hochladen</label>
+                    <input id="b{{ $b->id }}_neu" type="file" name="neue_dateien[]" multiple accept=".{{ implode(',.', \App\Support\Bausteine::DOWNLOAD_ENDUNGEN) }}" class="feld">
+                    <p class="mt-1 text-xs text-beton">Kommen beim Speichern ans Ende der Liste und in die Dateiablage unter Allgemein / Webseite. PDF, Bilder, Word, Excel, PowerPoint, Text, ZIP, bis 50 MB.</p>
+                    @if ($alt) @error('neue_dateien')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @foreach ($errors->get('neue_dateien.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
+                </div>
+                <p class="mt-2 text-xs text-beton">Dateien hier sind auf der Webseite herunterladbar, solange Seite und Baustein sichtbar sind. Entfernen nimmt sie nur aus dem Baustein, in der Dateiablage bleiben sie.</p>
+            </div>
         </div>
         @break
 

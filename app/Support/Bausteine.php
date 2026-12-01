@@ -68,7 +68,7 @@ class Bausteine
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
             'links' => ['titel' => '', 'eintraege' => []],
-            'downloads' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => []],
+            'downloads' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => [], 'namen' => []],
             'tabelle' => ['titel' => '', 'inhalt' => '', 'kopfzeile' => true],
             'karte' => ['titel' => '', 'quelle' => 'adresse', 'name' => '', 'adresse' => '', 'lat' => '', 'lon' => ''],
             'turniere' => ['titel' => 'Turniere', 'anzeige' => 'kommende', 'band' => false],
@@ -110,7 +110,9 @@ class Bausteine
                 'daten.knoepfe.*.stil' => ['nullable', Rule::in(['rot', 'nacht', 'rahmen'])], 'daten.ausrichtung' => ['required', Rule::in(['links', 'mitte'])]],
             'links' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:30'], 'daten.eintraege.*.text' => ['nullable', 'string', 'max:80'], 'daten.eintraege.*.link' => self::LINK,
                 'daten.eintraege.*.info' => ['nullable', 'string', 'max:160']],
-            'downloads' => $titel + ['daten.quelle' => ['required', Rule::in(['freigegeben', 'auswahl'])], 'daten.dokumente' => ['nullable', 'array'], 'daten.dokumente.*' => ['integer', 'exists:dokumente,id']],
+            'downloads' => $titel + ['daten.quelle' => ['required', Rule::in(['freigegeben', 'auswahl'])], 'daten.dokumente' => ['nullable', 'array', 'max:100'], 'daten.dokumente.*' => ['integer', 'exists:dokumente,id'],
+                'daten.namen' => ['nullable', 'array'], 'daten.namen.*' => ['nullable', 'string', 'max:200'],
+                'neue_dateien' => ['nullable', 'array', 'max:20'], 'neue_dateien.*' => ['file', 'max:51200', 'mimes:'.implode(',', self::DOWNLOAD_ENDUNGEN)]],
             'tabelle' => $titel + ['daten.inhalt' => ['nullable', 'string', 'max:10000'], 'daten.kopfzeile' => ['nullable', 'boolean']],
             'karte' => $titel + ['daten.quelle' => ['required', Rule::in(['turniere', 'adresse'])], 'daten.name' => ['nullable', 'string', 'max:120'], 'daten.adresse' => ['nullable', 'string', 'max:300'],
                 'daten.lat' => ['nullable', 'numeric', 'between:-90,90'], 'daten.lon' => ['nullable', 'numeric', 'between:-180,180']],
@@ -127,7 +129,13 @@ class Bausteine
         };
     }
 
+    /** Dateitypen, die direkt im Baustein Downloads hochgeladen werden duerfen. */
+    public const DOWNLOAD_ENDUNGEN = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'txt', 'csv', 'zip'];
+
     public const MELDUNGEN = [
+        'neue_dateien.*.mimes' => 'Erlaubt sind PDF, Bilder, Word, Excel, PowerPoint, Text und ZIP.',
+        'neue_dateien.*.max' => 'Eine Datei ist grösser als 50 MB.',
+        'neue_dateien.max' => 'Höchstens 20 Dateien auf einmal hochladen.',
         'bild.mimes' => 'Das Bild muss ein JPG-, PNG- oder WebP-Bild sein.',
         'neue_bilder.*.mimes' => 'Alle Bilder müssen JPG-, PNG- oder WebP-Bilder sein.',
         'neue_bilder.max' => 'Höchstens 40 Bilder auf einmal hochladen.',
@@ -201,7 +209,27 @@ class Bausteine
                     ->take(30)->values()->all();
                 break;
             case 'downloads':
-                $d['dokumente'] = Dokument::whereIn('id', (array) ($neu['dokumente'] ?? []))->where('typ', 'datei')->pluck('id')->map(fn ($i) => (int) $i)->all();
+                // Reihenfolge wie im Formular, nur Dateien (keine Links), keine doppelten
+                $ids = array_values(array_unique(array_map('intval', (array) ($neu['dokumente'] ?? []))));
+                $gueltig = Dokument::whereIn('id', $ids)->where('typ', 'datei')->pluck('id')->map(fn ($i) => (int) $i)->all();
+                $ids = array_values(array_filter($ids, fn ($i) => in_array($i, $gueltig, true)));
+                // Neue Dateien landen in der Dateiablage unter Allgemein / Webseite und kommen ans Ende der Liste
+                $neueDateien = (array) $request->file('neue_dateien', []);
+                if ($neueDateien) {
+                    $ordner = \App\Models\Ordner::firstOrCreate(['ressort_id' => null, 'name' => 'Webseite']);
+                    foreach ($neueDateien as $datei) {
+                        $name = $datei->getClientOriginalName();
+                        $ids[] = Dokument::create([
+                            'ressort_id' => null, 'ordner_id' => $ordner->id, 'user_id' => $request->user()?->id,
+                            'titel' => \App\Support\Dateiname::titel($name), 'typ' => 'datei',
+                            'pfad' => $datei->store('dokumente/allgemein', 'local'), 'original_name' => $name,
+                            'groesse' => $datei->getSize(), 'mime' => $datei->getMimeType(),
+                        ])->id;
+                    }
+                }
+                $d['dokumente'] = $ids;
+                $namen = (array) ($neu['namen'] ?? []);
+                $d['namen'] = collect($ids)->mapWithKeys(fn ($i) => [(string) $i => trim((string) ($namen[$i] ?? $namen[(string) $i] ?? ''))])->filter()->all();
                 break;
             case 'faq':
                 $d['eintraege'] = collect((array) ($neu['eintraege'] ?? []))->map(fn ($e) => ['frage' => trim((string) ($e['frage'] ?? '')), 'antwort' => trim((string) ($e['antwort'] ?? ''))])
