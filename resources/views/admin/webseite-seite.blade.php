@@ -64,7 +64,7 @@
                                             <button class="knopf-leise knopf-klein px-2 hover:text-rot" title="Löschen" aria-label="Löschen"><x-icon name="loeschen" class="h-4 w-4" /></button></form>
                                     </div>
                                 </div>
-                                <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" x-show="auf" x-collapse x-cloak class="border-t border-nacht/10 p-4" data-baustein-formular="{{ $b->typ }}">@csrf
+                                <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" data-max-total-mb="{{ \App\Support\Bausteine::uploadGrenzen()['total_mb'] }}" x-show="auf" x-collapse x-cloak class="border-t border-nacht/10 p-4" data-baustein-formular="{{ $b->typ }}">@csrf
                                     <input type="hidden" name="_block" value="{{ $b->id }}">
                                     @if ($alt && $errors->any())
                                         <p class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs">Bitte prüfen: {{ $errors->first() }}</p>

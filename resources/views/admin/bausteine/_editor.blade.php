@@ -49,6 +49,7 @@
         <button type="button" class="{{ $knopf }}" :class="z.liste && 'aktiv'" x-on:click="umschalten('liste')" title="Aufzählung" aria-label="Aufzählung"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
         <button type="button" class="{{ $knopf }} text-xs font-bold" :class="z.nummern && 'aktiv'" x-on:click="umschalten('nummern')" title="Nummerierte Liste" aria-label="Nummerierte Liste">1.</button>
         <button type="button" class="{{ $knopf }} text-lg font-extrabold" :class="z.zitat && 'aktiv'" x-on:click="umschalten('zitat')" title="Hervorgehobener Abschnitt" aria-label="Hervorgehobener Abschnitt">"</button>
+        <button type="button" class="{{ $knopf }}" :class="z.tabelle && 'aktiv'" x-on:click="z.tabelle || umschalten('tabelle')" title="Tabelle einfügen" aria-label="Tabelle einfügen"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button>
         <button type="button" class="{{ $knopf }}" x-on:click="umschalten('linie')" title="Trennlinie" aria-label="Trennlinie"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
         <span class="texteditor-trenner"></span>
         <button type="button" class="{{ $knopf }} gap-1 px-2 text-xs font-bold" :class="z.link && 'aktiv'" x-on:click="linkDialog('link')" title="Link" aria-label="Link"><x-icon name="link" class="h-4 w-4" /> Link</button>
@@ -58,10 +59,20 @@
         <button type="button" class="{{ $knopf }}" x-on:click="umschalten('zurueck')" title="Rückgängig (Ctrl+Z)" aria-label="Rückgängig"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
         <button type="button" class="{{ $knopf }}" x-on:click="umschalten('vor')" title="Wiederholen" aria-label="Wiederholen"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
     </div>
+    {{-- Tabelle bearbeiten, solange der Cursor in einer Tabelle steht --}}
+    <div x-show="z.tabelle" x-cloak class="flex flex-wrap items-center gap-1 border-b border-nacht/10 bg-white px-2 py-1 text-xs" x-on:mousedown="$event.target.closest('button') && $event.preventDefault()" data-tabelle-leiste>
+        <span class="font-bold uppercase tracking-label text-beton">Tabelle</span>
+        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="umschalten('zeilePlus')">+ Zeile</button>
+        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="umschalten('spaltePlus')">+ Spalte</button>
+        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="umschalten('zeileWeg')">Zeile weg</button>
+        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="umschalten('spalteWeg')">Spalte weg</button>
+        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="umschalten('kopfzeile')">Kopfzeile ein/aus</button>
+        <button type="button" class="knopf-leise knopf-klein px-2 hover:text-rot" x-on:click="umschalten('tabelleWeg')">Tabelle löschen</button>
+    </div>
     {{-- Link oder Knopf --}}
     <div x-show="linkOffen" x-cloak class="grid gap-2 border-x border-nacht/20 bg-kreide p-3" x-on:keydown.enter.prevent="linkEinfuegen()" x-on:keydown.escape.stop="linkOffen = false">
         <div><label class="feld-label" :for="'{{ $id }}_lt'">Text</label><input :id="'{{ $id }}_lt'" x-model="linkText" class="feld" maxlength="120" :placeholder="linkArt === 'knopf' ? 'z.B. Jetzt anmelden' : 'Leer = Adresse'"></div>
-        <div><label class="feld-label" :for="'{{ $id }}_lu'">Adresse</label><input :id="'{{ $id }}_lu'" x-ref="linkUrl" x-model="linkUrl" class="feld" maxlength="300" placeholder="https://, mailto: oder eine Seite wählen" list="webseite-links"></div>
+        <div><label class="feld-label" :for="'{{ $id }}_lu'">Adresse</label><input :id="'{{ $id }}_lu'" x-ref="linkUrl" x-model="linkUrl" class="feld" maxlength="300" placeholder="z.B. www.verein.ch, E-Mail oder eine Seite wählen" list="webseite-links"></div>
         <div x-show="linkArt === 'knopf'"><label class="feld-label" :for="'{{ $id }}_ks'">Farbe des Knopfs</label>
             <select :id="'{{ $id }}_ks'" x-model="knopfStil" class="feld"><option value="knopf-rot">Rot</option><option value="knopf-nacht">Nachtblau</option><option value="knopf-rahmen">Weiss mit Rahmen</option></select></div>
         <p x-show="fehler" x-text="fehler" class="text-xs text-rot"></p>

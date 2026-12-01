@@ -1,14 +1,14 @@
 {{-- Bildergalerie: Raster, Mosaik oder Karussell. Klick oeffnet die Grossansicht (Pfeile, Wischen, Esc) --}}
 @php
-    $bilder = collect((array) $b->wert('bilder', []))->filter(fn ($x) => ! empty($x['pfad']))->map(fn ($x) => ['url' => \App\Support\WebseiteBild::url($x['pfad']), 'text' => (string) ($x['text'] ?? '')])->values();
+    $bilder = collect((array) $b->wert('bilder', []))->filter(fn ($x) => ! empty($x['pfad']))->map(fn ($x) => ['url' => \App\Support\WebseiteBild::url($x['pfad']), 'text' => (string) ($x['text'] ?? ''), 'pfad' => $x['pfad']])->values();
     $anzeige = $b->wert('anzeige', 'raster') ?: 'raster';
     $n = max(2, min(6, (int) $b->wert('spalten', 3)));
     $nh = max(1, min(3, (int) $b->wert('spalten_handy', 2)));
-    $ganz = $b->wert('karussell_bild') === 'ganz';
+    $ganz = $b->wert('karussell_bild', 'ganz') !== 'fuellen';
     $pfeil = 'flex h-11 w-11 items-center justify-center bg-nacht/70 text-white hover:bg-nacht';
 @endphp
 @if ($bilder->isNotEmpty())
-    <div x-data="galerie({{ \Illuminate\Support\Js::from($bilder) }})" x-on:keydown.window="taste($event)" data-galerie="{{ $anzeige }}">
+    <div x-data="galerie({{ \Illuminate\Support\Js::from($bilder->map(fn ($x) => \Illuminate\Support\Arr::only($x, ['url', 'text']))) }})" x-on:keydown.window="taste($event)" data-galerie="{{ $anzeige }}">
         @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel mb-4 text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
         @if ($anzeige === 'karussell')
             <div x-data="karussell({{ $bilder->count() }}, {{ $b->wert('auto') ? 'true' : 'false' }})" class="relative" role="region" aria-roledescription="Karussell" aria-label="{{ $b->wert('titel') ?: 'Bilder' }}"
@@ -44,10 +44,12 @@
                 @endif
             </div>
         @elseif ($anzeige === 'mosaik')
-            <ul class="galerie-mosaik" style="--n: {{ $n }}; --nh: {{ $nh }}">
+            {{-- Zeilenweise wie beim Lesen: jede Reihe fuellt die Breite, Bilder behalten ihr Seitenverhaeltnis --}}
+            <ul class="galerie-mosaik" style="--h: {{ [2 => 420, 3 => 300, 4 => 230, 5 => 190, 6 => 160][$n] }}px; --hh: {{ [1 => 300, 2 => 150, 3 => 100][$nh] }}px">
                 @foreach ($bilder as $i => $bild)
-                    <li><button type="button" class="group block w-full bg-nacht" x-on:click="oeffnen({{ $i }})" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
-                        <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" loading="lazy" class="block h-auto w-full transition-opacity group-hover:opacity-90">
+                    @php $r = \App\Support\WebseiteBild::verhaeltnis($bild['pfad']); @endphp
+                    <li style="--r: {{ $r }}"><button type="button" class="group block w-full bg-nacht" x-on:click="oeffnen({{ $i }})" aria-label="Bild {{ $i + 1 }} gross ansehen{{ $bild['text'] ? ': '.$bild['text'] : '' }}">
+                        <img src="{{ $bild['url'] }}" alt="{{ $bild['text'] }}" loading="lazy" class="block h-full w-full object-cover transition-opacity group-hover:opacity-90" style="aspect-ratio: {{ $r }}">
                     </button></li>
                 @endforeach
             </ul>

@@ -11,11 +11,23 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.store('gestalten', {
-            offen: @js($offen ?: null), auswahl: false, nach: null, handy: false,
-            oeffnen(id) { this.auswahl = false; this.offen = id; document.documentElement.classList.add('gestalten-offen'); },
-            schliessen() { this.offen = null; this.auswahl = false; document.documentElement.classList.remove('gestalten-offen'); },
-            auswaehlen(nach) { this.offen = null; this.nach = nach; this.auswahl = true; document.documentElement.classList.add('gestalten-offen'); },
+            offen: @js($offen ?: null), auswahl: false, nach: null, handy: false, ungespeichert: false,
+            // Ungespeicherte Aenderungen nie still verwerfen: nachfragen, dann Seite neu laden (setzt das Formular zurueck)
+            verwerfen(ziel = null) {
+                if (!this.ungespeichert) return true;
+                if (!confirm('Deine Änderungen sind noch nicht gespeichert. Verwerfen?')) return false;
+                this.ungespeichert = false;
+                location.href = location.pathname + '?gestalten=1' + (ziel ? '&offen=' + ziel + '#baustein-' + ziel : '');
+                return false;
+            },
+            oeffnen(id) { if (id !== this.offen && !this.verwerfen(id)) return; this.auswahl = false; this.offen = id; document.documentElement.classList.add('gestalten-offen'); },
+            schliessen() { if (!this.verwerfen()) return; this.offen = null; this.auswahl = false; document.documentElement.classList.remove('gestalten-offen'); },
+            auswaehlen(nach) { if (!this.verwerfen()) return; this.offen = null; this.nach = nach; this.auswahl = true; document.documentElement.classList.add('gestalten-offen'); },
         });
+    });
+    // Seite verlassen (Seitenwahl, Ansehen, Fertig, Neu laden) mit ungespeicherten Aenderungen: Browser fragt nach
+    window.addEventListener('beforeunload', (e) => {
+        if (window.Alpine?.store('gestalten').ungespeichert) { e.preventDefault(); e.returnValue = ''; }
     });
     // Klick auf einen Baustein oeffnet ihn zum Bearbeiten, statt Links zu folgen
     document.addEventListener('click', (e) => {
@@ -54,8 +66,9 @@
 </div>
 
 {{-- Meldung nach dem Speichern --}}
-@if (session('warnung'))
-    <div class="fixed bottom-28 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-gelb bg-white px-4 py-3 text-sm sm:bottom-20" data-gestalten-ui role="alert">{{ session('warnung') }}</div>
+@php $warnung = session('warnung') ?: (request()->boolean('zu_gross') ? \App\Support\Bausteine::ZU_GROSS : null); @endphp
+@if ($warnung)
+    <div class="fixed bottom-28 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-gelb bg-white px-4 py-3 text-sm sm:bottom-20" data-gestalten-ui role="alert">{{ $warnung }}</div>
 @endif
 @if (session('erfolg'))
     <div class="fixed bottom-28 left-1/2 z-40 sm:bottom-20 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-rot bg-white px-4 py-3 text-sm shadow-none" x-data="{ da: true }" x-show="da" x-init="setTimeout(() => da = false, 4000)" data-gestalten-ui role="status">{{ session('erfolg') }}</div>
@@ -66,12 +79,12 @@
     <div x-show="$store.gestalten.offen || $store.gestalten.auswahl" x-cloak class="fixed inset-0 z-40 bg-nacht/30 lg:hidden" x-on:click="$store.gestalten.schliessen()"></div>
     @foreach ($bloecke as $b)
         @php $alt = (int) old('_block') === $b->id; @endphp
-        <aside x-show="$store.gestalten.offen === {{ $b->id }}" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="{{ \App\Support\Bausteine::name($b->typ) }} bearbeiten" x-on:keydown.escape.window="$store.gestalten.schliessen()">
+        <aside x-show="$store.gestalten.offen === {{ $b->id }}" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="{{ \App\Support\Bausteine::name($b->typ) }} bearbeiten" x-on:keydown.escape.window="$store.gestalten.offen === {{ $b->id }} && $store.gestalten.schliessen()">
             <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-nacht/10 bg-white px-4 py-3">
                 <h2 class="titel text-sm">{{ \App\Support\Bausteine::name($b->typ) }}</h2>
                 <button type="button" class="knopf-leise knopf-klein" x-on:click="$store.gestalten.schliessen()" aria-label="Schliessen"><x-icon name="x" class="h-4 w-4" /></button>
             </div>
-            <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" class="p-4" data-baustein-formular="{{ $b->typ }}" x-data="{ geaendert: false }" x-on:input="geaendert = true" x-on:change="geaendert = true">@csrf
+            <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" class="p-4" data-max-total-mb="{{ \App\Support\Bausteine::uploadGrenzen()['total_mb'] }}" data-baustein-formular="{{ $b->typ }}" x-data="{ geaendert: false }" x-on:input="geaendert = true; $store.gestalten.ungespeichert = true" x-on:change="geaendert = true; $store.gestalten.ungespeichert = true" x-on:submit="$store.gestalten.ungespeichert = false">@csrf
                 <input type="hidden" name="_block" value="{{ $b->id }}"><input type="hidden" name="gestalten" value="1">
                 @if ($alt && $errors->any())
                     <div class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs" data-fehler><p class="font-bold">Nicht gespeichert, bitte prüfen:</p>
@@ -82,14 +95,14 @@
                 <div class="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-nacht/10 bg-white px-4 py-3">
                     <button class="knopf-rot flex-1">Speichern</button>
                     {{-- Abbrechen verwirft Aenderungen: bei geaendertem Formular Seite neu laden --}}
-                    <button type="button" class="knopf-leise" x-on:click="geaendert ? (location.href = location.pathname + '?gestalten=1&t=' + Date.now() + '#baustein-{{ $b->id }}') : $store.gestalten.schliessen()">Abbrechen</button>
+                    <button type="button" class="knopf-leise" x-on:click="if (geaendert) { $store.gestalten.ungespeichert = false; location.href = location.pathname + '?gestalten=1&t=' + Date.now() + '#baustein-{{ $b->id }}' } else { $store.gestalten.schliessen() }">Abbrechen</button>
                 </div>
             </form>
         </aside>
     @endforeach
 
     {{-- Auswahl der Bausteine --}}
-    <aside x-show="$store.gestalten.auswahl" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="Baustein hinzufügen" x-on:keydown.escape.window="$store.gestalten.schliessen()">
+    <aside x-show="$store.gestalten.auswahl" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="Baustein hinzufügen" x-on:keydown.escape.window="$store.gestalten.auswahl && $store.gestalten.schliessen()">
         <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-nacht/10 bg-white px-4 py-3">
             <h2 class="titel text-sm">Baustein hinzufügen</h2>
             <button type="button" class="knopf-leise knopf-klein" x-on:click="$store.gestalten.schliessen()" aria-label="Schliessen"><x-icon name="x" class="h-4 w-4" /></button>

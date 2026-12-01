@@ -17,21 +17,43 @@ class Textformat
     /** Erlaubte Links: https/http, mailto oder eine Seite dieser Webseite (auch mit #Anker oder ?Parameter), nie //andere-seite. */
     public const LINK_MUSTER = '#^(https?://[^\s<>"]+|mailto:[^\s<>"@]+@[^\s<>"]+|/(?!/)[a-z0-9/_\-.~%?=&\#]*)$#iu';
 
-    public const LINK_FEHLER = 'Der Link muss mit https:// oder http:// beginnen, mit mailto: oder mit einer Seite dieser Webseite wie /infos.';
+    public const LINK_FEHLER = 'Bitte eine Webadresse (z. B. www.verein.ch), eine E-Mail-Adresse oder eine Seite dieser Webseite wie /infos angeben.';
 
     public const HILFE = '## Zwischentitel | - Aufzählung | [Text](https://link.ch) | > [Knopf](https://link.ch) | leere Zeile = neuer Absatz';
 
     /** Erlaubte Tags im Editor-HTML. Alles andere wird entfernt (Inhalt bleibt, ausser bei gefaehrlichen Tags). */
-    protected const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'span', 'mark', 'blockquote', 'hr'];
+    protected const TAGS = ['p', 'br', 'h2', 'h3', 'h4', 'strong', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'span', 'mark', 'blockquote', 'hr',
+        'table', 'thead', 'tbody', 'tr', 'th', 'td'];
 
     /** Tags, die samt Inhalt wegfallen. */
     protected const WEG = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'form', 'input', 'button', 'textarea', 'select',
-        'noscript', 'head', 'title', 'meta', 'link', 'img', 'video', 'audio', 'canvas', 'frame', 'frameset', 'base', 'applet', 'picture', 'source'];
+        'noscript', 'head', 'title', 'meta', 'link', 'img', 'video', 'audio', 'canvas', 'frame', 'frameset', 'base', 'applet', 'picture', 'source',
+        'colgroup', 'col', 'xml', 'o:p'];
 
     /** Umbenennen statt entfernen. */
     protected const UMBENENNEN = ['b' => 'strong', 'i' => 'em', 'h1' => 'h2', 'h5' => 'h4', 'h6' => 'h4', 'strike' => 's', 'del' => 's', 'ins' => 'u', 'div' => 'p'];
 
     public const KNOEPFE = ['knopf-rot', 'knopf-nacht', 'knopf-rahmen'];
+
+    /**
+     * Links so annehmen, wie Leute sie tippen: "www.verein.ch" und "verein.ch/x" bekommen https://,
+     * eine E-Mail-Adresse wird mailto:. Alles andere bleibt und wird danach mit LINK_MUSTER geprueft.
+     */
+    public static function linkNormalisieren(?string $link): string
+    {
+        $link = trim((string) $link);
+        if ($link === '' || preg_match('#^(https?://|mailto:|/)#i', $link)) {
+            return $link;
+        }
+        if (preg_match('/^[^\s@\/]+@[^\s@\/]+\.[a-z]{2,}$/i', $link)) {
+            return 'mailto:'.$link;
+        }
+        if (preg_match('#^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([/?\#]\S*)?$#i', $link)) {
+            return 'https://'.$link;
+        }
+
+        return $link;
+    }
 
     /** Stammt der Text aus dem Editor (HTML) statt aus den alten Kurzzeichen? */
     public static function istHtml(?string $text): bool
@@ -80,7 +102,9 @@ class Textformat
         foreach ($wurzel->childNodes as $k) {
             $aus .= $doc->saveHTML($k);
         }
-        $aus = trim($aus);
+        // Leere Absaetze am Anfang und Ende weglassen (in der Mitte bleiben sie als gewollter Abstand)
+        $leer = '<p[^>]*>(?:\s|<br>|&nbsp;|\x{00a0})*</p>';
+        $aus = preg_replace('#^(?:\s*'.$leer.')+|(?:'.$leer.'\s*)+$#u', '', trim($aus));
 
         // Nur leere Absaetze = leer
         return trim(strip_tags($aus)) === '' && ! str_contains($aus, '<hr') ? '' : $aus;
@@ -141,6 +165,12 @@ class Textformat
                     $kind->setAttribute('target', '_blank');
                     $kind->setAttribute('rel', 'noopener');
                 }
+            } elseif (in_array($tag, ['td', 'th'], true)) {
+                foreach (['colspan', 'rowspan'] as $a) {
+                    if (isset($attribute[$a]) && ctype_digit($attribute[$a]) && (int) $attribute[$a] > 1 && (int) $attribute[$a] <= 20) {
+                        $kind->setAttribute($a, $attribute[$a]);
+                    }
+                }
             } elseif ($tag === 'ol' && isset($attribute['start']) && ctype_digit($attribute['start'])) {
                 $kind->setAttribute('start', (string) min(9999, (int) $attribute['start']));
             } elseif (isset($attribute['style']) && ! in_array($tag, ['br', 'hr', 'ul', 'ol'], true)) {
@@ -170,11 +200,18 @@ class Textformat
             [$name, $wert] = array_map('trim', explode(':', $dekl, 2));
             $name = strtolower($name);
             $wert = strtolower(preg_replace('/\s+/', ' ', $wert));
+            // Word: "background" statt "background-color", Groessen in pt
+            if ($name === 'background' && self::farbe($wert)) {
+                $name = 'background-color';
+            }
+            if ($name === 'font-size' && preg_match('/^(\d{1,3}(?:\.\d+)?)pt$/', $wert, $m)) {
+                $wert = round($m[1] * 4 / 3).'px';
+            }
             $ok = match ($name) {
                 'color', 'background-color' => self::farbe($wert),
                 'font-size' => (bool) preg_match('/^(\d{1,3}(?:\.\d+)?)(px|rem|em|%)$/', $wert, $m) && match ($m[2]) {
                     'px' => $m[1] >= 8 && $m[1] <= 120, '%' => $m[1] >= 50 && $m[1] <= 600, default => $m[1] >= 0.5 && $m[1] <= 8,
-                },
+                } || in_array($wert, ['x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'], true),
                 'line-height' => (bool) preg_match('/^(\d(?:\.\d+)?)$/', $wert, $m) && $m[1] >= 0.8 && $m[1] <= 3,
                 'text-align' => in_array($wert, ['left', 'center', 'right', 'justify'], true),
                 default => false,
@@ -191,6 +228,8 @@ class Textformat
     public static function farbe(string $wert): bool
     {
         return (bool) preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $wert)
+            || (bool) preg_match('/^[a-z]{3,20}$/i', $wert) && ! in_array(strtolower($wert), ['inherit', 'initial', 'unset', 'revert', 'currentcolor', 'windowtext', 'auto', 'none'], true)
+            || (bool) preg_match('/^hsla?\(\s*\d{1,3}(deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i', $wert)
             || (bool) preg_match('/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i', $wert);
     }
 

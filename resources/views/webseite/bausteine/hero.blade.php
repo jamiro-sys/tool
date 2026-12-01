@@ -16,7 +16,7 @@
         <div class="relative mx-auto max-w-6xl px-[6%] md:px-[4%] {{ $b->wert('hoehe') === 'gross' ? 'py-20 md:py-36' : 'py-12 md:py-20' }}">
             @if ($ueber !== '')<p class="label {{ $url ? 'text-white/80' : 'text-rot' }}">{{ $ueber }}</p>@endif
             @if ($titel !== '')<h2 class="titel mt-2 max-w-4xl text-4xl [overflow-wrap:anywhere] sm:text-5xl md:text-6xl {{ $url ? 'text-white' : '' }}">{!! nl2br(e($titel)) !!}</h2>@endif
-            @if ($text !== '')<p class="mt-4 max-w-2xl text-base sm:text-lg {{ $url ? 'text-white/90' : '' }}">{{ $text }}</p>@endif
+            @if ($text !== '')<p class="mt-4 max-w-2xl whitespace-pre-line text-base sm:text-lg {{ $url ? 'text-white/90' : '' }}">{{ $text }}</p>@endif
             @if ($knopf)<a href="{{ $b->wert('knopf_link') }}" class="knopf-rot mt-6" @if (preg_match('#^https?://#i', $b->wert('knopf_link'))) target="_blank" rel="noopener" @endif>{{ $b->wert('knopf_text') }}</a>@endif
         </div>
     </section>

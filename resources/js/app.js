@@ -6,6 +6,8 @@ import { pushVerwaltung } from './push';
 import './datum';
 import { vorschauStore } from './vorschau';
 import { texteditor } from './texteditor';
+import './linkpruefung';
+import './bildverkleinern';
 import './dateigrenze';
 
 window.Alpine = Alpine;

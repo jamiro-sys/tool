@@ -8,7 +8,8 @@
         'keine' => '',
         default => $naechstes ? ($naechstes->turnier?->name ?? 'Turnier').': '.$naechstes->webseiteDatum() : '',
     };
-    $vorbei = \App\Support\Bausteine::text($b, 'vorbei');
+    $laeuft = $ziel ? null : \App\Support\Bausteine::laufendesTurnier($b);
+    $vorbei = $laeuft ? \App\Support\Bausteine::text($b, 'laeuft') : \App\Support\Bausteine::text($b, 'vorbei');
 @endphp
 @if ($ziel)
     @php
@@ -31,6 +32,7 @@
 @elseif ($vorbei !== '')
     <div data-countdown-vorbei>
         @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
-        <p class="mt-2 text-sm">{{ $vorbei }}</p>
+        @if ($laeuft)<p class="mt-1 text-sm">{{ $laeuft->turnier?->name ?? 'Turnier' }}: {{ $laeuft->webseiteDatum() }}</p>@endif
+        <p class="mt-3 text-base font-bold">{{ $vorbei }}</p>
     </div>
 @endif

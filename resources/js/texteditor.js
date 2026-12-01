@@ -3,6 +3,8 @@
  * Das Ergebnis landet als HTML in einem versteckten Feld; der Server bereinigt es (Textformat::bereinigen).
  * aendern: optionaler Rueckruf (z. B. Antwort in einer Liste).
  */
+import { linkNormalisieren } from './linkpruefung';
+
 let kern = null;
 const laden = () => (kern ??= import('./editor-kern.js'));
 
@@ -15,7 +17,7 @@ export function texteditor(start = '', aendern = null) {
     let LINK = null;
     return {
         bereit: false,
-        z: { block: 'p', fett: false, kursiv: false, unter: false, durch: false, liste: false, nummern: false, zitat: false, link: false, farbe: '', hg: '', groesse: '', zeile: '', ausrichtung: 'left' },
+        z: { tabelle: false, block: 'p', fett: false, kursiv: false, unter: false, durch: false, liste: false, nummern: false, zitat: false, link: false, farbe: '', hg: '', groesse: '', zeile: '', ausrichtung: 'left' },
         linkOffen: false,
         linkArt: 'link',
         linkText: '',
@@ -56,6 +58,7 @@ export function texteditor(start = '', aendern = null) {
             const block = [2, 3, 4].find((l) => e.isActive('heading', { level: l }));
             const ausrichtung = ['center', 'right', 'justify'].find((a) => e.isActive({ textAlign: a })) || 'left';
             this.z = {
+                tabelle: e.isActive('table'),
                 block: block ? String(block) : 'p', fett: e.isActive('bold'), kursiv: e.isActive('italic'), unter: e.isActive('underline'), durch: e.isActive('strike'),
                 liste: e.isActive('bulletList'), nummern: e.isActive('orderedList'), zitat: e.isActive('blockquote'), link: e.isActive('link'),
                 farbe: stil.color || '', hg: stil.backgroundColor || '', groesse: stil.fontSize || '', zeile: stil.lineHeight || '', ausrichtung,
@@ -71,7 +74,9 @@ export function texteditor(start = '', aendern = null) {
             const c = this.k();
             ({ fett: () => c.toggleBold(), kursiv: () => c.toggleItalic(), unter: () => c.toggleUnderline(), durch: () => c.toggleStrike(),
                 liste: () => c.toggleBulletList(), nummern: () => c.toggleOrderedList(), zitat: () => c.toggleBlockquote(), linie: () => c.setHorizontalRule(),
-                weg: () => c.unsetAllMarks().clearNodes(), zurueck: () => c.undo(), vor: () => c.redo() })[was]().run();
+                weg: () => c.unsetAllMarks().clearNodes(), zurueck: () => c.undo(), vor: () => c.redo(),
+                tabelle: () => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }), zeilePlus: () => c.addRowAfter(), spaltePlus: () => c.addColumnAfter(),
+                zeileWeg: () => c.deleteRow(), spalteWeg: () => c.deleteColumn(), tabelleWeg: () => c.deleteTable(), kopfzeile: () => c.toggleHeaderRow() })[was]().run();
         },
         farbe(f) {
             f ? this.k().setColor(f).run() : this.k().unsetColor().run();
@@ -100,9 +105,10 @@ export function texteditor(start = '', aendern = null) {
             this.$nextTick(() => this.$refs.linkUrl?.focus());
         },
         linkEinfuegen() {
-            const url = this.linkUrl.trim();
+            const url = linkNormalisieren(this.linkUrl);
+            this.linkUrl = url;
             if (!LINK.test(url)) {
-                this.fehler = 'Die Adresse muss mit https://, http:// oder mailto: beginnen oder eine Seite dieser Webseite sein, z. B. /infos.';
+                this.fehler = 'Bitte eine Webadresse (z. B. www.verein.ch), eine E-Mail-Adresse oder eine Seite dieser Webseite wie /infos angeben.';
                 return;
             }
             const attrs = { href: url, class: this.linkArt === 'knopf' ? this.knopfStil : null };
