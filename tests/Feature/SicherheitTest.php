@@ -9,7 +9,6 @@ use App\Models\Erkenntnis;
 use App\Models\Ressort;
 use App\Models\Turnier;
 use App\Models\User;
-use App\Models\Vorlage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -52,38 +51,24 @@ class SicherheitTest extends OkTestCase
         $this->assertSame('Hier QQ 2', $aufgabe->fresh()->titel);
     }
 
-    public function test_jahresplan_eintrag_nicht_in_fremdes_ressort(): void
-    {
-        [$r1, $r2] = Ressort::orderBy('sortierung')->take(2)->get()->all();
-        $leitung = $this->person('mitglied', $r1->kuerzel, 'leitung');
-        $v = Vorlage::create(['ressort_id' => $r1->id, 'titel' => 'Plan QQ', 'tage_vorher' => 14, 'aktiv' => true]);
-
-        $this->actingAs($leitung)->put(route('vorlagen.update', $v), ['ressort_id' => $r2->id, 'titel' => 'Plan QQ', 'tage_vorher' => 14, 'prioritaet' => 'normal'])->assertForbidden();
-        $this->actingAs($leitung)->put(route('vorlagen.update', $v), ['ressort_id' => $r1->id, 'titel' => 'Plan QQ 2', 'tage_vorher' => 14, 'prioritaet' => 'normal'])->assertSessionHasNoErrors();
-        $this->assertSame($r1->id, $v->fresh()->ressort_id);
-    }
-
-    public function test_erkenntnis_gehoert_zum_ressort_des_jahresplans_und_nur_einmal(): void
+    public function test_erkenntnis_gehoert_zum_ressort_der_aufgabe(): void
     {
         $a = $this->turnier();
         [$r1, $r2] = Ressort::orderBy('sortierung')->take(2)->get()->all();
         $leitung = $this->person('mitglied', $r1->kuerzel, 'leitung');
-        $fremd = Vorlage::create(['ressort_id' => $r2->id, 'titel' => 'Fremd QQ', 'tage_vorher' => 14, 'aktiv' => true]);
+        $fremd = Aufgabe::create(['ausgabe_id' => $a->id, 'ressort_id' => $r2->id, 'titel' => 'Fremd QQ', 'status' => 'erledigt']);
 
-        // Ressort wird vom Jahresplan-Eintrag uebernommen, dann darf die Leitung von r1 nicht uebernehmen
-        $this->actingAs($leitung)->post(route('erkenntnisse.store'), ['text' => 'Weg damit', 'vorschlag' => 'streichen', 'ressort_id' => $r1->id, 'vorlage_id' => $fremd->id]);
+        // Ressort und Turnier kommen von der Aufgabe, nicht aus dem Formular
+        $this->actingAs($leitung)->post(route('erkenntnisse.store'), ['text' => 'Weg damit', 'vorschlag' => 'streichen', 'ressort_id' => $r1->id, 'aufgabe_id' => $fremd->id]);
         $e = Erkenntnis::latest('id')->firstOrFail();
-        $this->assertSame($r2->id, $e->ressort_id);
-        $this->actingAs($leitung)->post(route('erkenntnisse.uebernehmen', $e))->assertForbidden();
-        $this->assertTrue($fremd->fresh()->aktiv);
+        $this->assertSame([$r2->id, $a->id], [$e->ressort_id, $e->ausgabe_id]);
+        // Die Leitung eines anderen Ressorts darf sie nicht verwerfen, wer sie geschrieben hat schon
+        $this->actingAs($this->person('mitglied', $r2->kuerzel))->delete(route('erkenntnisse.destroy', $e))->assertForbidden();
+        $this->actingAs($leitung)->delete(route('erkenntnisse.destroy', $e))->assertRedirect();
 
-        // "Neu" zweimal abschicken ergibt nur einen Eintrag
-        $aufgabe = Aufgabe::create(['ausgabe_id' => $a->id, 'ressort_id' => $r1->id, 'titel' => 'Neu QQ', 'status' => 'erledigt']);
-        $this->actingAs($leitung)->post(route('erkenntnisse.store'), ['text' => 'Jedes Jahr machen', 'vorschlag' => 'neu', 'aufgabe_id' => $aufgabe->id]);
-        $e2 = Erkenntnis::latest('id')->firstOrFail();
-        $this->actingAs($leitung)->post(route('erkenntnisse.uebernehmen', $e2));
-        $this->actingAs($leitung)->post(route('erkenntnisse.uebernehmen', $e2));
-        $this->assertSame(1, Vorlage::where('titel', 'Neu QQ')->count());
+        // Unbekannte Vorschlaege werden abgelehnt, alte Adresse zum Uebernehmen gibt es nicht mehr
+        $this->actingAs($leitung)->post(route('erkenntnisse.store'), ['text' => 'x', 'vorschlag' => 'unsinn', 'aufgabe_id' => $fremd->id])->assertSessionHasErrors('vorschlag');
+        $this->actingAs($leitung)->post('/admin/erkenntnisse/1/uebernehmen')->assertNotFound();
     }
 
     public function test_links_nur_wo_man_mitarbeitet(): void

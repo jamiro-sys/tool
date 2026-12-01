@@ -1,6 +1,6 @@
 {{-- Turnierkarte auf der Webseite: nur freigegebene, oeffentliche Angaben --}}
 @php $link = $a->spielplanLink(); @endphp
-<article class="flex flex-col border-l-4 border-rot bg-white" data-turnier>
+<article class="karte-hell flex flex-col border-l-4 border-rot bg-white" data-turnier>
     <div class="flex-1 p-5 sm:p-6">
         <p class="label text-rot">{{ $a->turnier?->name ?? 'Turnier' }}</p>
         <h3 class="titel mt-2 text-2xl sm:text-3xl">{{ $a->webseiteDatum() }}</h3>

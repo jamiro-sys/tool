@@ -5,8 +5,8 @@
         ['Turnierarten anlegen', 'Z. B. Hallencup Dezember und Februar, je mit Standardhalle.', \App\Models\Turnier::exists(), route('admin.einstellungen')],
         ['Ressorts anlegen', 'Wie ihr die Arbeit im OK aufteilt.', \App\Models\Ressort::exists(), route('ressorts.index')],
         ['Personen einladen', 'Das OK bekommt einen Einladungslink per Mail.', \App\Models\User::count() > 1, route('admin.personen')],
-        ['Jahresplan füllen', 'Aufgaben, die jedes Jahr kommen, mit Zeitpunkt vor dem Turnier.', \App\Models\Vorlage::exists(), route('vorlagen.index')],
-        ['Erstes Turnier planen', 'Der Assistent erstellt daraus alle Aufgaben.', \App\Models\Ausgabe::exists(), route('ausgaben.create')],
+        ['Erste Saison planen', 'Daten der Turniere wählen, z. B. Dezember und Februar.', \App\Models\Ausgabe::exists(), route('saison.create')],
+        ['Aufgaben erfassen', 'Pro Ressort, mit Zeitpunkt vor dem Turnier. Ab der zweiten Saison übernehmt ihr sie aus der letzten.', \App\Models\Aufgabe::exists(), route('ausgaben.index')],
     ];
     $erledigt = collect($schritte)->where(2, true)->count();
 @endphp

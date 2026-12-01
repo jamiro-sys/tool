@@ -7,7 +7,6 @@ use App\Models\Ausgabe;
 use App\Models\Ressort;
 use App\Models\Turnier;
 use App\Models\Vorlage;
-use App\Services\AusgabePlaner;
 use App\Support\Wann;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -76,52 +75,29 @@ class WannTest extends OkTestCase
         $this->assertSame('2026-12-05', $hol('Vorher QQ')->faellig_am->toDateString());
     }
 
-    public function test_aenderung_auch_im_jahresplan_oder_nur_hier(): void
+    public function test_abstand_aendern_und_fixes_datum(): void
     {
         $a = $this->turnier();
         $r = Ressort::first();
         $admin = $this->person('admin');
-        $v = Vorlage::create(['ressort_id' => $r->id, 'titel' => 'Stockgeld QQ', 'tage_vorher' => 14, 'aufwand_std' => 1, 'aktiv' => true]);
-        $aufgabe = Aufgabe::create(['ausgabe_id' => $a->id, 'ressort_id' => $r->id, 'vorlage_id' => $v->id, 'titel' => 'Stockgeld QQ', 'status' => 'offen', 'tage_vorher' => 14, 'bezug' => 'beginn', 'faellig_am' => '2026-11-21']);
+        $aufgabe = Aufgabe::create(['ausgabe_id' => $a->id, 'ressort_id' => $r->id, 'titel' => 'Stockgeld QQ', 'status' => 'offen', 'tage_vorher' => 14, 'bezug' => 'beginn', 'faellig_am' => '2026-11-21']);
 
-        $this->actingAs($admin)->get(route('aufgaben.show', $aufgabe))->assertSee('Auch im Jahresplan übernehmen');
+        $this->actingAs($admin)->get(route('aufgaben.show', $aufgabe))->assertDontSee('Jahresplan');
 
-        // Ausnahme nur fuer dieses Turnier
-        $this->actingAs($admin)->patch(route('aufgaben.update', $aufgabe), ['titel' => 'Stockgeld QQ', 'wann_gesendet' => 1, 'tage_vorher' => 7, 'bezug' => 'beginn', 'jahresplan_mit' => 0])->assertSessionHasNoErrors();
-        $this->assertSame('2026-11-28', $aufgabe->fresh()->faellig_am->toDateString());
-        $this->assertSame(14, $v->fresh()->tage_vorher);
+        $this->actingAs($admin)->patch(route('aufgaben.update', $aufgabe), ['titel' => 'Stockgeld QQ', 'wann_gesendet' => 1, 'tage_vorher' => -1, 'bezug' => 'ende'])->assertSessionHasNoErrors();
+        $this->assertSame(['2026-12-07', -1, 'ende'], [$aufgabe->fresh()->faellig_am->toDateString(), $aufgabe->fresh()->tage_vorher, $aufgabe->fresh()->bezug]);
 
-        // Mit Haekchen: Jahresplan geht mit, inkl. Verlauf
-        $this->actingAs($admin)->patch(route('aufgaben.update', $aufgabe), ['titel' => 'Stockgeld bestellen QQ', 'wann_gesendet' => 1, 'tage_vorher' => -1, 'bezug' => 'ende', 'aufwand_geplant' => 0.5, 'jahresplan_mit' => 1])->assertSessionHasNoErrors();
-        $v->refresh();
-        $this->assertSame(['Stockgeld bestellen QQ', -1, 'ende', 0.5], [$v->titel, $v->tage_vorher, $v->bezug, $v->aufwand_std]);
-        $this->assertTrue($v->versionen()->where('notiz', 'like', 'Von Aufgabe übernommen%')->exists());
-
-        // Fixes Datum wird fuer den Jahresplan in Abstand zum Beginn umgerechnet
-        $this->actingAs($admin)->patch(route('aufgaben.update', $aufgabe), ['titel' => 'Stockgeld bestellen QQ', 'wann_gesendet' => 1, 'tage_vorher' => '', 'bezug' => 'beginn', 'faellig_am' => '2026-11-05', 'jahresplan_mit' => 1]);
-        $this->assertSame([30, 'beginn'], [$v->fresh()->tage_vorher, $v->fresh()->bezug]);
+        // Fixes Datum: kein Abstand mehr
+        $this->actingAs($admin)->patch(route('aufgaben.update', $aufgabe), ['titel' => 'Stockgeld QQ', 'wann_gesendet' => 1, 'tage_vorher' => '', 'bezug' => 'beginn', 'faellig_am' => '2026-11-05']);
+        $this->assertSame(['2026-11-05', null], [$aufgabe->fresh()->faellig_am->toDateString(), $aufgabe->fresh()->tage_vorher]);
     }
 
-    public function test_assistent_und_jahresplan_mit_bezug_ende(): void
+    public function test_wann_datum_mit_bezug_ende(): void
     {
-        $r = Ressort::first();
-        $v = Vorlage::create(['ressort_id' => $r->id, 'titel' => 'Abrechnung QQ', 'tage_vorher' => -7, 'bezug' => 'ende', 'aktiv' => true]);
-        $planer = app(AusgabePlaner::class);
-        $dez = Turnier::where('kurz', 'DEZ')->first();
-        $feb = Turnier::where('kurz', 'FEB')->first();
-
-        $eintrag = fn (Turnier $t, string $von, string $bis) => $planer->vorschlag($t, Carbon::parse($von), Carbon::parse($bis))->first(fn ($e) => $e['vorlage']->id === $v->id);
-        $this->assertSame('2026-12-13', $eintrag($dez, '2026-12-05', '2026-12-06')['faellig_am']->toDateString());
-        $this->assertSame('2027-02-21', $eintrag($feb, '2027-02-13', '2027-02-14')['faellig_am']->toDateString());
-
-        $ausgabe = $planer->erstelle($feb, ['datum_von' => '2027-02-13', 'datum_bis' => '2027-02-14', 'saison' => '2026/27'], [$v->id => ['aktion' => 'uebernehmen']]);
-        $aufgabe = $ausgabe->aufgaben()->where('vorlage_id', $v->id)->first();
-        $this->assertSame(['2027-02-21', -7, 'ende'], [$aufgabe->faellig_am->toDateString(), $aufgabe->tage_vorher, $aufgabe->bezug]);
-
-        // Im Assistenten ein eigenes Datum gesetzt: Abstand zum Beginn wird daraus berechnet
-        $ausgabe2 = $planer->erstelle($dez, ['datum_von' => '2027-12-04', 'datum_bis' => '2027-12-05', 'saison' => '2027/28'], [$v->id => ['aktion' => 'uebernehmen', 'faellig_am' => '2027-12-20']]);
-        $a2 = $ausgabe2->aufgaben()->where('vorlage_id', $v->id)->first();
-        $this->assertSame(['2027-12-20', -16, 'beginn'], [$a2->faellig_am->toDateString(), $a2->tage_vorher, $a2->bezug]);
+        $this->assertSame('2026-12-13', Wann::datum(Carbon::parse('2026-12-05'), Carbon::parse('2026-12-06'), -7, 'ende')->toDateString());
+        $this->assertSame('2027-02-21', Wann::datum(Carbon::parse('2027-02-13'), Carbon::parse('2027-02-14'), -7, 'ende')->toDateString());
+        $this->assertSame('2027-12-04', Wann::datum(Carbon::parse('2027-12-04'), null, 0, 'ende')->toDateString());
+        $this->assertSame('7 Tage nach Turnierende', Wann::text(-7, 'ende'));
     }
 
     public function test_migration_fuellt_bestehende_aufgaben(): void

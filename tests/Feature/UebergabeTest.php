@@ -43,11 +43,11 @@ class UebergabeTest extends OkTestCase
 
     public function test_wissensstand_steigt_mit_inhalten(): void
     {
-        $ressort = Ressort::with('mitglieder', 'vorlagen', 'kontakte', 'wissen')->where('kuerzel', 'FW')->first();
+        $ressort = Ressort::with('mitglieder', 'kontakte', 'wissen')->where('kuerzel', 'FW')->first();
         $vorher = $ressort->wissensstand()['punkte'];
         $ressort->kontakte()->create(['name' => 'Lieferant']);
         $ressort->wissen()->create(['titel' => 'Ablauf', 'inhalt' => 'So geht es']);
-        $nachher = $ressort->fresh(['mitglieder', 'vorlagen', 'kontakte', 'wissen'])->wissensstand()['punkte'];
+        $nachher = $ressort->fresh(['mitglieder', 'kontakte', 'wissen'])->wissensstand()['punkte'];
         $this->assertGreaterThan($vorher, $nachher);
     }
 }

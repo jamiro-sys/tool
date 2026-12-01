@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ausgabe;
 use App\Models\Dokument;
 use App\Models\Sponsor;
+use App\Models\WebseiteBlock;
 use App\Models\WebseiteSeite;
+use App\Support\Bausteine;
 use App\Support\WebseiteBild;
 use App\Support\Webseite;
 use Illuminate\Support\Facades\Storage;
@@ -13,47 +14,39 @@ use Illuminate\Support\Facades\Storage;
 /** Oeffentliche Turnierwebseite. Zeigt nur, was der Admin dafuer freigegeben hat. */
 class WebseiteController extends Controller
 {
-    protected function turniere()
-    {
-        return Ausgabe::aufWebseite()->with(['turnier', 'halle', 'verknuepfungen'])->orderBy('datum_von')->get();
-    }
-
     public function start()
     {
-        $kommende = $this->turniere()->reject(fn (Ausgabe $a) => $a->istVorbei())->values();
-
-        return view('webseite.start', ['kommende' => $kommende, 'begruessung' => Webseite::text('begruessung')]);
+        return $this->zeigen('start');
     }
 
     public function spielplan()
     {
-        $alle = $this->turniere();
-
-        return view('webseite.spielplan', [
-            'kommende' => $alle->reject(fn (Ausgabe $a) => $a->istVorbei())->values(),
-            'vergangene' => $alle->filter(fn (Ausgabe $a) => $a->istVorbei())->sortByDesc('datum_von')->take(6)->values(),
-        ]);
+        return $this->zeigen('spielplan');
     }
 
     public function infos()
     {
-        $hallen = $this->turniere()->reject(fn (Ausgabe $a) => $a->istVorbei())->pluck('halle')->filter()->unique('id')->values();
-
-        return view('webseite.infos', [
-            'hallen' => $hallen,
-            'texte' => collect(['anfahrt', 'festwirtschaft', 'allgemein'])->mapWithKeys(fn ($k) => [$k => Webseite::text($k)]),
-            'downloads' => Dokument::where('oeffentlich', true)->where('typ', 'datei')->orderBy('titel')->get(),
-        ]);
+        return $this->zeigen('infos');
     }
 
     public function sponsoren()
     {
-        return view('webseite.sponsoren', ['sponsoren' => Sponsor::reihenfolge()->get()]);
+        return $this->zeigen('sponsoren');
     }
 
     public function kontakt()
     {
-        return view('webseite.kontakt', ['text' => Webseite::text('kontakt'), 'email' => Webseite::email()]);
+        return $this->zeigen('kontakt');
+    }
+
+    public function impressum()
+    {
+        return $this->zeigen('impressum');
+    }
+
+    public function datenschutz()
+    {
+        return $this->zeigen('datenschutz');
     }
 
     public function seite(string $slug)
@@ -62,7 +55,22 @@ class WebseiteController extends Controller
         // Versteckte Seiten sieht nur der Admin als Vorschau
         abort_unless($seite->sichtbar || auth()->user()?->can('admin'), 404);
 
-        return view('webseite.seite', ['seite' => $seite->load('dokumente')]);
+        return $this->zeigen('seite-'.$seite->id, $seite);
+    }
+
+    /** Seite aus ihren Bausteinen aufbauen. */
+    protected function zeigen(string $schluessel, ?WebseiteSeite $seite = null)
+    {
+        $admin = (bool) auth()->user()?->can('admin');
+
+        return view('webseite.seite', [
+            'schluessel' => $schluessel,
+            'name' => $seite?->titel ?? Webseite::seitenName($schluessel),
+            'bloecke' => WebseiteBlock::vonSeite($schluessel)->where('sichtbar', true)->get(),
+            'meta' => Webseite::meta($schluessel),
+            'versteckt' => $seite && ! $seite->sichtbar,
+            'admin' => $admin,
+        ]);
     }
 
     public function bild(string $datei)
@@ -80,9 +88,7 @@ class WebseiteController extends Controller
     public function download(Dokument $dokument)
     {
         // Freigegeben unter Downloads oder an einer sichtbaren eigenen Seite
-        $anSeite = $dokument->typ === 'datei' && \Illuminate\Support\Facades\DB::table('webseite_seite_dokument')
-            ->join('webseite_seiten', 'webseite_seiten.id', '=', 'webseite_seite_dokument.seite_id')
-            ->where('dokument_id', $dokument->id)->where('webseite_seiten.sichtbar', true)->exists();
+        $anSeite = $dokument->typ === 'datei' && ! $dokument->oeffentlich && Bausteine::dateiFreigegeben($dokument);
         abort_unless($dokument->oeffentlich || $anSeite, 404);
         abort_unless($dokument->typ === 'datei' && $dokument->pfad && Storage::disk('local')->exists($dokument->pfad), 404);
         $name = \Illuminate\Support\Str::slug($dokument->titel).'.'.pathinfo($dokument->pfad, PATHINFO_EXTENSION);

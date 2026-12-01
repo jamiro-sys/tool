@@ -142,3 +142,27 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .webtext a:not(.knopf-rot) { @apply font-bold text-rot underline underline-offset-2 hover:text-rot-dunkel; }
     .webtext .knopf-rot { @apply no-underline; }
 }
+
+/* Bausteine der Webseite auf Nachtblau oder FCM-Rot: Schrift weiss, nie Rot auf Nachtblau */
+@layer components {
+    .flaeche-nacht .titel, .flaeche-rot .titel { color: #fff; }
+    .flaeche-nacht .label, .flaeche-rot .label,
+    .flaeche-nacht .text-beton, .flaeche-rot .text-beton { color: rgb(255 255 255 / 0.75); }
+    .flaeche-nacht .text-rot, .flaeche-rot .text-rot { color: #fff; }
+    .flaeche-nacht .webtext a:not(.knopf-rot), .flaeche-rot .webtext a:not(.knopf-rot) { color: #fff; }
+    .flaeche-rot .webtext li::before { background-color: #fff; }
+    .flaeche-nacht .knopf-nacht, .flaeche-rot .knopf-rot { background-color: #fff; color: theme('colors.nacht.DEFAULT'); }
+    .flaeche-nacht .knopf-nacht:hover, .flaeche-rot .knopf-rot:hover { background-color: theme('colors.kreide'); }
+    .flaeche-nacht .knopf-rahmen, .flaeche-rot .knopf-rahmen { border-color: rgb(255 255 255 / 0.6); background-color: transparent; color: #fff; }
+    .flaeche-nacht .knopf-rahmen:hover, .flaeche-rot .knopf-rahmen:hover { border-color: #fff; }
+    /* Weisse Karten innerhalb einer farbigen Flaeche behalten ihre normalen Farben */
+    .karte-hell { color: theme('colors.nacht.DEFAULT'); }
+    .flaeche-nacht .karte-hell .titel, .flaeche-rot .karte-hell .titel { color: theme('colors.nacht.DEFAULT'); }
+    .flaeche-nacht .karte-hell .label, .flaeche-rot .karte-hell .label,
+    .flaeche-nacht .karte-hell .text-beton, .flaeche-rot .karte-hell .text-beton { color: theme('colors.beton.DEFAULT'); }
+    .flaeche-nacht .karte-hell .text-rot, .flaeche-rot .karte-hell .text-rot,
+    .flaeche-nacht .karte-hell .webtext a:not(.knopf-rot), .flaeche-rot .karte-hell .webtext a:not(.knopf-rot) { color: theme('colors.rot.DEFAULT'); }
+    .flaeche-rot .karte-hell .webtext li::before { background-color: theme('colors.rot.DEFAULT'); }
+    .flaeche-rot .karte-hell .knopf-rot { background-color: theme('colors.rot.DEFAULT'); color: #fff; }
+    .flaeche-nacht .karte-hell .knopf-rahmen, .flaeche-rot .karte-hell .knopf-rahmen { border-color: rgb(20 33 61 / 0.2); background-color: #fff; color: theme('colors.nacht.DEFAULT'); }
+}

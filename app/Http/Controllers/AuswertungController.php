@@ -55,10 +55,10 @@ class AuswertungController extends Controller
         ])->filter(fn ($e) => $e['offen'] + $e['erledigt'] > 0)->sortByDesc('offen')->values()->all() : [];
 
         $wandel = [
-            'neu' => Erkenntnis::where('vorschlag', 'neu')->whereNotNull('umgesetzt_am')->count(),
-            'angepasst' => Erkenntnis::where('vorschlag', 'anpassen')->whereNotNull('umgesetzt_am')->count(),
-            'gestrichen' => Erkenntnis::where('vorschlag', 'streichen')->whereNotNull('umgesetzt_am')->count(),
-            'offen' => Erkenntnis::whereNull('umgesetzt_am')->count(),
+            'erkenntnisse' => Erkenntnis::count(),
+            'anpassen' => Erkenntnis::where('vorschlag', 'anpassen')->count(),
+            'streichen' => Erkenntnis::where('vorschlag', 'streichen')->count(),
+            'uebernommen' => \App\Models\Aufgabe::whereNotNull('herkunft_id')->count(),
         ];
 
         $kennzahlWerte = \App\Models\Kennzahl::whereIn('ausgabe_id', $ausgaben->pluck('id'))->get();
@@ -80,7 +80,7 @@ class AuswertungController extends Controller
             'last' => $last,
             'naechste' => $naechste,
             'wandel' => $wandel,
-            'wissen' => Ressort::with(['mitglieder', 'vorlagen', 'kontakte', 'wissen'])->orderBy('sortierung')->get()->map(fn ($r) => ['ressort' => $r, 'stand' => $r->wissensstand()]),
+            'wissen' => Ressort::with(['mitglieder', 'kontakte', 'wissen'])->orderBy('sortierung')->get()->map(fn ($r) => ['ressort' => $r, 'stand' => $r->wissensstand()]),
         ]);
     }
 }

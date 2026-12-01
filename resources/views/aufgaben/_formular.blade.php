@@ -3,7 +3,7 @@
     $a = $aufgabe ?? null;
     $checklisteText = old('checkliste_text', collect($a?->checkliste ?? [])->pluck('text')->implode("\n"));
     $mehrOffen = $errors->hasAny(['beschreibung', 'anleitung', 'checkliste_text', 'aufwand_geplant', 'aufwand_effektiv', 'begleitung_id'])
-        || ($a && ($a->beschreibung || $a->anleitung || $a->checkliste || $a->begleitung_id || $a->aufwand_geplant || $a->prioritaet === 'hoch'));
+        || ($a && ($a->beschreibung || $a->anleitung || $a->checkliste || $a->begleitung_id || $a->aufwand_geplant || $a->prioritaet === 'hoch' || $a->saison_aufgabe));
     $wannAusgabe = $a?->ausgabe ?? ($ausgabe ?? null);
 @endphp
 <div class="space-y-4">
@@ -38,9 +38,6 @@
             :datum="old('faellig_am', $a?->faellig_am)"
             :von="$wannAusgabe?->datum_von" :bis="$wannAusgabe?->datum_bis" />
     </div>
-    @if ($a ? auth()->user()->can('aufgabe-jahresplan', $a) : auth()->user()->can('vorlagen-verwalten'))
-        @include('aufgaben._wie_oft', ['a' => $a, 'schmal' => true])
-    @endif
 
     <div x-data="{ mehr: {{ $mehrOffen ? 'true' : 'false' }} }" class="border-t border-nacht/10 pt-3">
         <button type="button" class="flex w-full items-center justify-between py-1 text-left" x-on:click="mehr = !mehr" :aria-expanded="mehr">
@@ -52,6 +49,11 @@
                 <input type="hidden" name="prioritaet" value="{{ $a?->prioritaet === 'tief' ? 'tief' : 'normal' }}">
                 <input type="checkbox" name="prioritaet" value="hoch" class="h-4 w-4" @checked(old('prioritaet', $a?->prioritaet) === 'hoch')>
                 <span class="text-sm font-bold">Wichtig</span><span class="text-xs text-beton">wird in Listen rot markiert</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-3 border border-nacht/20 bg-white px-3 py-2.5 has-[:checked]:border-rot has-[:checked]:bg-rot/5">
+                <input type="hidden" name="saison_aufgabe" value="0">
+                <input type="checkbox" name="saison_aufgabe" value="1" class="h-4 w-4" @checked(old('saison_aufgabe', $a?->saison_aufgabe ? '1' : '0') === '1')>
+                <span class="text-sm font-bold">Für die ganze Saison</span><span class="text-xs text-beton">einmal für Dezember und Februar zusammen, z. B. Sponsoren anfragen</span>
             </label>
             <div>
                 <label class="feld-label" for="beschreibung">Beschreibung</label>
@@ -88,13 +90,4 @@
             </div>
         </div>
     </div>
-
-    @if ($a && $a->vorlage?->aktiv && auth()->user()->can('aufgabe-jahresplan', $a))
-        <label class="flex cursor-pointer items-start gap-3 border border-nacht/20 bg-white px-3 py-2.5 has-[:checked]:border-rot has-[:checked]:bg-rot/5">
-            <input type="hidden" name="jahresplan_mit" value="0">
-            <input type="checkbox" name="jahresplan_mit" value="1" class="mt-1 h-4 w-4" @checked(old('jahresplan_mit', '1') === '1')>
-            <span><span class="block text-sm font-bold">Auch im Jahresplan übernehmen</span>
-                <span class="block text-xs text-beton">Gilt dann auch für alle künftigen Turniere. Ohne Häkchen gilt die Änderung nur hier.</span></span>
-        </label>
-    @endif
 </div>

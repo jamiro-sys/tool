@@ -8,7 +8,6 @@ use App\Models\Aufgabe;
 use App\Models\Kommentar;
 use App\Models\Ressort;
 use App\Models\User;
-use App\Services\AusgabePlaner;
 use App\Support\Wann;
 use App\Services\Benachrichtiger;
 use Illuminate\Http\Request;
@@ -68,11 +67,8 @@ class AufgabeController extends Controller
 
     public function show(Aufgabe $aufgabe)
     {
-        $aufgabe->load(['ausgabe.turnier', 'ressort.mitglieder', 'verantwortlich', 'begleitung', 'kommentare.user', 'erkenntnisse.user', 'dokumente', 'vorlage.turniere']);
-
-        $frueher = $aufgabe->vorlage_id
-            ? Aufgabe::with('ausgabe', 'verantwortlich')->where('vorlage_id', $aufgabe->vorlage_id)->where('id', '!=', $aufgabe->id)->latest('faellig_am')->limit(5)->get()
-            : collect();
+        $aufgabe->load(['ausgabe.turnier', 'ressort.mitglieder', 'verantwortlich', 'begleitung', 'kommentare.user', 'erkenntnisse.user', 'dokumente', 'herkunft.ausgabe']);
+        $frueher = $aufgabe->frueher();
 
         return view('aufgaben.show', [
             'aufgabe' => $aufgabe,
@@ -88,18 +84,12 @@ class AufgabeController extends Controller
         $ressort = Ressort::findOrFail($daten['ressort_id']);
         abort_unless(Gate::allows('ressort-mitarbeiten', $ressort) || Gate::allows('ressort-verwalten', $ressort), 403);
 
-        $jedesJahr = $request->input('wiederkehrend') === 'jedes_jahr' && Gate::allows('ressort-verwalten', $ressort);
-        $turniere = $jedesJahr ? $this->turnierWahl($request) : [];
-        unset($daten['wiederkehrend']);
         $this->checklisteAnwenden($daten, []);
         $this->wannAnwenden($request, $daten, $ausgabe);
         $aufgabe = $ausgabe->aufgaben()->create($daten);
         Aktivitaet::protokolliere('aufgabe.erstellt', 'Aufgabe erstellt: '.$aufgabe->titel, $aufgabe);
         $this->meldeZuweisung($aufgabe, null);
-        if ($jedesJahr) {
-            app(AusgabePlaner::class)->inJahresplan($aufgabe, $turniere, $this->haeufigkeit($request));
-        }
-        $meldung = $jedesJahr ? 'Aufgabe erstellt und in den Jahresplan aufgenommen.' : 'Aufgabe erstellt.';
+        $meldung = 'Aufgabe erstellt.';
 
         // Zurueck auf die Seite, von der aus erfasst wurde (nur Pfade dieses Tools)
         $zurueck = (string) $request->input('zurueck');
@@ -121,55 +111,17 @@ class AufgabeController extends Controller
             $ziel = Ressort::findOrFail($daten['ressort_id']);
             abort_unless(Gate::allows('ressort-mitarbeiten', $ziel) || Gate::allows('ressort-verwalten', $ziel), 403, 'In dieses Ressort kannst du keine Aufgaben verschieben.');
         }
-        $darfPlan = Gate::allows('aufgabe-jahresplan', $aufgabe);
 
         $this->checklisteAnwenden($daten, $aufgabe->checkliste ?? []);
 
         $this->wannAnwenden($request, $daten, $aufgabe->ausgabe);
-        $warImPlan = (bool) $aufgabe->vorlage?->aktiv;
         $aufgabe->update($daten);
         $this->setzeErledigt($aufgabe);
-
-        // Wie oft? Jahresplan anpassen (nur Ressortleitung/Admin)
-        $hinweis = null;
-        // Nach einem Ressortwechsel muss es auch im neuen Ressort erlaubt sein (Leitung dort oder weiterhin eigene Aufgabe)
-        if ($aufgabe->ressort_id !== $altesRessort->id) {
-            $darfPlan = $darfPlan && Gate::allows('aufgabe-jahresplan', $aufgabe);
-        }
-        if ($request->filled('wiederkehrend') && $darfPlan) {
-            $planer = app(AusgabePlaner::class);
-            if ($request->input('wiederkehrend') === 'jedes_jahr') {
-                $planer->inJahresplan($aufgabe, $this->turnierWahl($request), $this->haeufigkeit($request));
-                $hinweis = ' Kommt wieder: '.$aufgabe->vorlage->wieOftText().'.';
-            } elseif ($aufgabe->vorlage?->aktiv) {
-                $planer->ausJahresplan($aufgabe->vorlage, 'Bei der Aufgabe auf «Nur dieses Mal» gestellt');
-                $hinweis = ' Kommt bei neuen Turnieren nicht mehr.';
-            }
-        }
-
-        // Aenderungen auch im Jahresplan uebernehmen (Haekchen, nur wenn die Aufgabe schon jedes Jahr kam)
-        if ($warImPlan && $darfPlan && $request->boolean('jahresplan_mit') && $request->input('wiederkehrend', 'jedes_jahr') === 'jedes_jahr') {
-            $aufgabe->refresh();
-            $neu = array_filter([
-                'titel' => array_key_exists('titel', $daten) ? $aufgabe->titel : null,
-                'beschreibung' => array_key_exists('beschreibung', $daten) ? $aufgabe->beschreibung : null,
-                'aufwand_std' => array_key_exists('aufwand_geplant', $daten) ? $aufgabe->aufwand_geplant : null,
-                'prioritaet' => array_key_exists('prioritaet', $daten) ? $aufgabe->prioritaet : null,
-            ], fn ($w) => $w !== null);
-            if ($request->has('wann_gesendet') && $aufgabe->faellig_am) {
-                $neu['tage_vorher'] = $aufgabe->tage_vorher ?? Wann::ausDatum($aufgabe->ausgabe, $aufgabe->faellig_am);
-                $neu['bezug'] = $aufgabe->tage_vorher !== null ? $aufgabe->bezug : 'beginn';
-            }
-            if ($neu) {
-                app(AusgabePlaner::class)->aendereVorlage($aufgabe->vorlage, $neu, 'Von Aufgabe übernommen ('.$aufgabe->ausgabe->titel.')');
-                $hinweis = ($hinweis ?? '').' Auch im Jahresplan übernommen.';
-            }
-        }
 
         Aktivitaet::protokolliere('aufgabe.geaendert', 'Aufgabe geändert: '.$aufgabe->titel, $aufgabe);
         $this->meldeZuweisung($aufgabe, $vorher);
 
-        return back()->with('erfolg', 'Gespeichert.'.$hinweis);
+        return back()->with('erfolg', 'Gespeichert.');
     }
 
     /** Schneller Statuswechsel (auch per fetch aus Listen und Board). */
@@ -223,18 +175,11 @@ class AufgabeController extends Controller
     {
         Gate::authorize('aufgabe-loeschen', $aufgabe);
         $ausgabe = $aufgabe->ausgabe;
-        $vorlage = $aufgabe->vorlage;
-        $ausPlan = $request->boolean('aus_jahresplan') && $vorlage?->aktiv && Gate::allows('aufgabe-jahresplan', $aufgabe);
         Aktivitaet::protokolliere('aufgabe.geloescht', 'Aufgabe gelöscht: '.$aufgabe->titel, $ausgabe);
         $aufgabe->verknuepfungen()->delete();
         $aufgabe->delete();
-        if ($ausPlan) {
-            app(AusgabePlaner::class)->ausJahresplan($vorlage, 'Beim Löschen der Aufgabe in '.$ausgabe->titel);
-        }
 
-        return redirect()->route('aufgaben.index', $ausgabe)->with('erfolg', $ausPlan
-            ? 'Aufgabe gelöscht. Sie kommt auch bei neuen Turnieren nicht mehr.'
-            : 'Aufgabe gelöscht.'.($vorlage?->aktiv ? ' Im Jahresplan bleibt sie.' : ''));
+        return redirect()->route('aufgaben.index', $ausgabe)->with('erfolg', 'Aufgabe gelöscht.');
     }
 
     public function kommentar(Request $request, Aufgabe $aufgabe)
@@ -285,6 +230,7 @@ class AufgabeController extends Controller
             'aufwand_geplant' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'aufwand_effektiv' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'checkliste_text' => ['nullable', 'string', 'max:5000'],
+            'saison_aufgabe' => ['sometimes', 'boolean'],
         ]);
     }
 
@@ -325,20 +271,6 @@ class AufgabeController extends Controller
         }
     }
 
-    /** Gewaehlte Turnierarten bei "Jedes Jahr"; wurden Haekchen angezeigt, muss mindestens eines gesetzt sein. */
-    protected function haeufigkeit(Request $request): string
-    {
-        return $request->input('haeufigkeit') === 'saison' ? 'saison' : 'turnier';
-    }
-
-    protected function turnierWahl(Request $request): array
-    {
-        return $request->validate([
-            'turniere' => ['required_with:turniere_gesendet', 'array'],
-            'turniere.*' => ['integer', 'exists:turniere,id'],
-        ], ['turniere.required_with' => 'Bitte mindestens eine Turnierart anhaken.'])['turniere'] ?? [];
-    }
-
     protected function setzeErledigt(Aufgabe $aufgabe): void
     {
         if ($aufgabe->status === 'erledigt' && ! $aufgabe->erledigt_am) {
@@ -362,30 +294,5 @@ class AufgabeController extends Controller
                 route('aufgaben.show', $aufgabe), auth()->user()
             );
         }
-    }
-
-    /** Einmalige Aufgabe in den Jahresplan aufnehmen: kommt ab jetzt bei jedem neuen Turnier. */
-    public function wiederholen(Aufgabe $aufgabe, AusgabePlaner $planer)
-    {
-        Gate::authorize('aufgabe-jahresplan', $aufgabe);
-        abort_if($aufgabe->vorlage_id, 409);
-        // Wie im Formular: neu im Jahresplan zuerst fuer die Turnierart dieses Turniers
-        $vorlage = $planer->inJahresplan($aufgabe, [$aufgabe->ausgabe->turnier_id]);
-
-        return back()->with('erfolg', 'Im Jahresplan: kommt ab jetzt bei jedem neuen Turnier, '.$vorlage->zeitpunktText().'.');
-    }
-
-    /** Rueckblick: kommt die Aufgabe naechstes Jahr wieder? (Ja nimmt sie in den Jahresplan, Nein nimmt sie heraus) */
-    public function naechstesJahr(Request $request, Aufgabe $aufgabe, AusgabePlaner $planer)
-    {
-        Gate::authorize('ressort-verwalten', $aufgabe->ressort);
-        $ja = $request->boolean('wert');
-        if ($ja) {
-            $planer->inJahresplan($aufgabe, $aufgabe->vorlage_id ? null : [$aufgabe->ausgabe->turnier_id]);
-        } elseif ($aufgabe->vorlage) {
-            $planer->ausJahresplan($aufgabe->vorlage, 'Im Rückblick '.$aufgabe->ausgabe->saison);
-        }
-
-        return response()->json(['wert' => $ja]);
     }
 }

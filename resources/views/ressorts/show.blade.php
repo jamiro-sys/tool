@@ -44,7 +44,7 @@
         @php
             $kacheln = [
                 ['aufgaben', 'Offen', $offen->count(), $ueberfaellig ? $ueberfaellig.' überfällig' : ($ausgabe ? 'im nächsten Turnier' : 'kein Turnier geplant')],
-                ['jahreslauf', 'Jahreslauf', $kalender->flatten()->count(), 'Aufgaben jedes Jahr'],
+                ['jahreslauf', 'Jahreslauf', $kalender->flatten()->count(), 'Aufgaben der Saison'],
                 ['personen', 'Personen', $ressort->mitglieder->count(), $ressort->leitung()?->name ?? 'ohne Leitung'],
                 ['material', 'Material', $ressort->material->count(), 'Einträge'],
                 ['kontakte', 'Kontakte', $ressort->kontakte->count(), 'Ansprechpersonen'],
@@ -79,13 +79,13 @@
 
                 <section class="karte">
                     <div class="karte-kopf"><h2 class="titel text-sm">Jahreslauf</h2><a href="{{ route('ressorts.show', [$ressort, 'tab' => 'jahreslauf']) }}" class="label hover:text-rot">Ganzer Jahreslauf</a></div>
-                    @php $jahr = $ressort->vorlagen->where('aktiv', true)->sortByDesc('tage_vorher'); @endphp
+                    @php $jahr = $kalender->flatten(1); @endphp
                     @forelse ($jahr->take(6) as $v)
-                        <a href="{{ route('vorlagen.show', $v) }}" class="flex items-center gap-3 border-b border-nacht/5 px-4 py-2.5 text-sm last:border-0 hover:text-rot">
-                            <span class="w-32 shrink-0 text-xs font-bold text-beton">{{ $v->zeitpunktText() }}</span><span class="min-w-0 flex-1 truncate font-bold">{{ $v->titel }}</span>
+                        <a href="{{ route('aufgaben.show', $v) }}" class="flex items-center gap-3 border-b border-nacht/5 px-4 py-2.5 text-sm last:border-0 hover:text-rot">
+                            <span class="w-32 shrink-0 text-xs font-bold text-beton">{{ \App\Support\Wann::kurz($v->tage_vorher, $v->bezug) ?: 'ohne Termin' }}</span><span class="min-w-0 flex-1 truncate font-bold">{{ $v->titel }}</span>
                         </a>
                     @empty
-                        <p class="px-4 py-4 text-sm text-beton">Noch nichts im Jahresplan.</p>
+                        <p class="px-4 py-4 text-sm text-beton">Noch keine Aufgaben erfasst.</p>
                     @endforelse
                     @if ($jahr->count() > 6)<p class="px-4 py-2 text-xs text-beton">und {{ $jahr->count() - 6 }} weitere</p>@endif
                 </section>
@@ -210,22 +210,22 @@
                     @break
                 @case('jahreslauf')
 <section id="jahreslauf" class="karte">
-                <div class="karte-kopf"><h2 class="titel text-sm">Jahreslauf</h2><a href="{{ route('vorlagen.index', ['ressort' => $ressort->id]) }}" class="label hover:text-rot">Jahresplan</a></div>
+                <div class="karte-kopf"><h2 class="titel text-sm">Jahreslauf{{ $kalender->isNotEmpty() ? ' Saison '.$kalender->flatten(1)->first()->ausgabe->saison : '' }}</h2>@if (\App\Support\Saison::neueste())<a href="{{ route('uebernahme.start') }}" class="label hover:text-rot">Übernahme</a>@endif</div>
                 <div class="p-4">
-                    @forelse ($kalender as $phase => $vorlagen)
+                    @forelse ($kalender as $phase => $liste)
                         <div class="relative border-l-2 border-nacht/15 pb-5 pl-5 last:pb-0">
                             <span class="absolute -left-[7px] top-0.5 h-3 w-3 {{ $phase === 'Turniertag' ? 'bg-rot' : 'border-2 border-nacht bg-white' }}"></span>
                             <p class="label text-nacht">{{ $phase }}</p>
                             <ul class="mt-1.5 space-y-1">
-                                @foreach ($vorlagen as $v)
-                                    <li><a href="{{ route('vorlagen.show', $v) }}" class="flex items-center gap-2 text-sm hover:text-rot">{{ $v->titel }}
-                                        @if ($v->proSaison())<span class="marke-rahmen border-rot text-rot">Einmal pro Saison</span>@elseif ($v->turniere->isNotEmpty())<span class="marke-rahmen">nur {{ $v->turnierartText() }}</span>@endif
+                                @foreach ($liste as $v)
+                                    <li><a href="{{ route('aufgaben.show', $v) }}" class="flex flex-wrap items-center gap-2 text-sm hover:text-rot">{{ $v->titel }}
+                                        @if ($v->saison_aufgabe)<span class="marke-rahmen border-rot text-rot">Ganze Saison</span>@else<span class="marke-rahmen">{{ $v->ausgabe->turnier?->kurz ?? $v->ausgabe->titel }}</span>@endif
                                         @if (blank($v->anleitung))<span class="marke-gelb">ohne Anleitung</span>@endif</a></li>
                                 @endforeach
                             </ul>
                         </div>
                     @empty
-                        <x-leer icon="vorlagen" titel="Noch nichts im Jahresplan" text="Erfasse die Aufgaben, die in diesem Ressort jedes Jahr kommen." />
+                        <x-leer icon="kalender" titel="Noch keine Aufgaben" text="Erfasse die Aufgaben des Ressorts beim Turnier. Bei einer neuen Saison übernimmst du sie von hier." />
                     @endforelse
                 </div>
             </section>
@@ -370,7 +370,7 @@
     @endif
 
     @if ($ausgabe && $mitarbeiten && in_array($tab, ['uebersicht', 'aufgaben'], true))
-        @include('assistent._fenster', ['art' => 'ressort', 'ressort' => $ressort])
+        @include('assistent._fenster', ['ressort' => $ressort])
     @endif
     @if ($ausgabe && $mitarbeiten && in_array($tab, ['uebersicht', 'aufgaben'], true))
         <x-modal name="neue-aufgabe" titel="Neue Aufgabe" :auf="$errors->any() && old('titel') !== null">

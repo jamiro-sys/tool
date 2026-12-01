@@ -8,9 +8,7 @@ use App\Models\Ordner;
 use App\Models\Ressort;
 use App\Models\Turnier;
 use App\Models\Vorlage;
-use App\Services\AusgabePlaner;
 use App\Services\Inhalte;
-use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -95,47 +93,6 @@ class OrdnerUndVorschauTest extends OkTestCase
         $antwort = $this->actingAs($m)->get(route('dokumente.download', [$pdf, 'ansehen' => 1]))->assertOk();
         $this->assertStringStartsWith('inline', (string) $antwort->headers->get('content-disposition'));
         $this->assertStringContainsString('pdf', (string) $antwort->headers->get('content-type'));
-    }
-
-    public function test_jahresplan_gilt_fuer_mehrere_turnierarten(): void
-    {
-        $dez = Turnier::where('kurz', 'DEZ')->first();
-        $feb = Turnier::where('kurz', 'FEB')->first();
-        $drei = Turnier::create(['name' => 'Hallencup Bottighofen', 'kurz' => 'BOT']);
-        $r = Ressort::first();
-        $admin = $this->person('admin');
-
-        $this->actingAs($admin)->get(route('vorlagen.create'))->assertOk()->assertSee('Hallencup Bottighofen')->assertSee('turniere_gesendet', false);
-
-        $daten = ['ressort_id' => $r->id, 'tage_vorher' => 30, 'prioritaet' => 'normal', 'turniere_gesendet' => 1];
-        $this->actingAs($admin)->post(route('vorlagen.store'), $daten + ['titel' => 'Nur zwei QQQ', 'turniere' => [$dez->id, $drei->id]])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post(route('vorlagen.store'), $daten + ['titel' => 'Alle QQQ', 'turniere' => [$dez->id, $feb->id, $drei->id]])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post(route('vorlagen.store'), $daten + ['titel' => 'Keine QQQ'])->assertSessionHasErrors('turniere');
-
-        $zwei = Vorlage::where('titel', 'Nur zwei QQQ')->first();
-        $this->assertEqualsCanonicalizing([$dez->id, $drei->id], $zwei->turniere->pluck('id')->all());
-        $this->assertSame('DEZ, BOT', $zwei->turnierartText());
-        $this->assertCount(0, Vorlage::where('titel', 'Alle QQQ')->first()->turniere, 'Alle angehakt wird als "alle" gespeichert');
-
-        $planer = app(AusgabePlaner::class);
-        $titel = fn (Turnier $t) => $planer->vorschlag($t, Carbon::parse('2027-12-04'))->map(fn ($e) => $e['vorlage']->titel);
-        $this->assertContains('Nur zwei QQQ', $titel($dez));
-        $this->assertContains('Nur zwei QQQ', $titel($drei));
-        $this->assertNotContains('Nur zwei QQQ', $titel($feb));
-        $this->assertContains('Alle QQQ', $titel($feb));
-
-        // Bearbeiten: nur noch Februar, mit Verlauf
-        $this->actingAs($admin)->put(route('vorlagen.update', $zwei), $daten + ['titel' => 'Nur zwei QQQ', 'turniere' => [$feb->id]])->assertSessionHasNoErrors();
-        $this->assertSame([$feb->id], $zwei->fresh()->turniere->pluck('id')->all());
-        $this->actingAs($admin)->get(route('vorlagen.show', $zwei))->assertSee('Bei jedem Turnier (nur ');
-        $this->actingAs($admin)->get(route('vorlagen.index', ['turnier' => $dez->id]))->assertDontSee('Nur zwei QQQ')->assertSee('Alle QQQ');
-
-        // Export und Import nehmen die Turnierarten mit
-        $export = $this->actingAs($admin)->get(route('admin.daten.vorlagen'))->streamedContent();
-        $this->assertStringContainsString('"turniere"', $export);
-        $paket = json_decode($export, true);
-        $eintrag = collect($paket['vorlagen'])->firstWhere('titel', 'Nur zwei QQQ');
-        $this->assertSame(['FEB'], $eintrag['turniere']);
     }
 
     public function test_migration_uebernimmt_bisherige_turnierart(): void

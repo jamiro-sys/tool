@@ -9,8 +9,8 @@ use App\Models\Halle;
 use App\Models\Ressort;
 use App\Models\Turnier;
 use App\Models\User;
-use App\Services\AusgabePlaner;
 use App\Services\Benachrichtiger;
+use App\Support\Saison;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class AusgabeController extends Controller
 {
-    public function __construct(protected AusgabePlaner $planer, protected Benachrichtiger $benachrichtiger) {}
+    public function __construct(protected Benachrichtiger $benachrichtiger) {}
 
     public function index()
     {
@@ -33,28 +33,11 @@ class AusgabeController extends Controller
     public function create(Request $request)
     {
         Gate::authorize('ausgaben-verwalten');
-        $turniere = Turnier::with(['halle', 'ausgaben'])->get();
-        $hallen = Halle::orderBy('name')->get();
-
-        $turnier = $request->filled('turnier_id') ? Turnier::find($request->integer('turnier_id')) : null;
-        $vorschlag = null;
-        $datum = null;
-        if ($turnier && $request->filled('datum_von')) {
-            $datum = Carbon::parse($request->query('datum_von'));
-            $bis = $request->filled('datum_bis') ? Carbon::parse($request->query('datum_bis')) : null;
-            $vorschlag = $this->planer->vorschlag($turnier, $datum, $bis, $request->filled('saison') ? (string) $request->query('saison') : null)->groupBy(fn ($e) => $e['vorlage']->ressort_id);
-        }
 
         return view('ausgaben.create', [
-            'turniere' => $turniere,
-            'hallen' => $hallen,
-            'turnier' => $turnier,
-            'datum' => $datum,
-            'vorschlag' => $vorschlag,
-            'ressorts' => Ressort::orderBy('sortierung')->get()->keyBy('id'),
-            'personen' => User::where('aktiv', true)->orderBy('name')->get(),
+            'turniere' => Turnier::with(['halle', 'ausgaben' => fn ($q) => $q->orderByDesc('datum_von')])->orderBy('name')->get(),
+            'hallen' => Halle::orderBy('name')->get(),
             'eingabe' => $request->only(['turnier_id', 'datum_von', 'datum_bis', 'saison', 'titel', 'halle_id']),
-            'saisonSchritt' => SaisonController::schritt($request, $turnier?->id),
         ]);
     }
 
@@ -64,49 +47,35 @@ class AusgabeController extends Controller
         $daten = $request->validate([
             'turnier_id' => ['required', 'exists:turniere,id'],
             'halle_id' => ['nullable', 'exists:hallen,id'],
-            'saison' => ['required', 'string', 'max:16'],
-            'titel' => ['required', 'string', 'max:200'],
+            'saison' => ['nullable', 'string', 'max:16'],
+            'titel' => ['nullable', 'string', 'max:200'],
             'datum_von' => ['required', 'date'],
             'datum_bis' => ['nullable', 'date', 'after_or_equal:datum_von'],
-            'auswahl' => ['array'],
-            'auswahl.*.aktion' => ['nullable', Rule::in(['uebernehmen', 'weglassen'])],
-            'auswahl.*.titel' => ['nullable', 'string', 'max:200'],
-            'auswahl.*.faellig_am' => ['nullable', 'date'],
-            'auswahl.*.verantwortlich_id' => ['nullable', 'exists:users,id'],
-            'zusatz' => ['array'],
-            'zusatz.*.titel' => ['nullable', 'string', 'max:200'],
-            'zusatz.*.ressort_id' => ['nullable', 'exists:ressorts,id'],
-            'zusatz.*.faellig_am' => ['nullable', 'date'],
-            'zusatz.*.verantwortlich_id' => ['nullable', 'exists:users,id'],
         ]);
 
         $turnier = Turnier::findOrFail($daten['turnier_id']);
-        $ausgabe = $this->planer->erstelle($turnier, $daten, $daten['auswahl'] ?? [], $daten['zusatz'] ?? []);
-
-        // Saison-Ablauf: weiter zum naechsten Turnier der Saison, am Schluss eine gemeinsame Meldung
-        $plan = $request->session()->get(SaisonController::SESSION);
-        if ($plan && collect($plan['plan'])->contains('turnier_id', $turnier->id) && $plan['saison'] === $ausgabe->saison) {
-            $plan['erstellt'][] = $turnier->id;
-            $request->session()->put(SaisonController::SESSION, $plan);
-            if ($weiter = SaisonController::naechsterSchritt($request)) {
-                return redirect()->to($weiter)->with('erfolg', $ausgabe->titel.' erstellt. Jetzt das nächste Turnier der Saison prüfen.');
-            }
-            $request->session()->forget(SaisonController::SESSION);
-            $turniereDerSaison = Ausgabe::where('saison', $ausgabe->saison)->whereIn('turnier_id', $plan['erstellt'])->orderBy('datum_von')->get();
-            $this->benachrichtiger->sende(
-                User::where('aktiv', true)->get(), 'ausgabe', 'Saison '.$ausgabe->saison.' geplant',
-                'Die Planung hat begonnen: '.$turniereDerSaison->map(fn ($a) => $a->titel.' ('.$a->datumText().')')->implode(', ').'. Schau dir deine Aufgaben an.',
-                route('ausgaben.index'), $request->user()
-            );
-
-            return redirect()->route('ausgaben.index')->with('erfolg', 'Saison '.$ausgabe->saison.' geplant. Viel Erfolg!');
-        }
+        $saison = filled($daten['saison'] ?? null) ? trim($daten['saison']) : Saison::fuer(Carbon::parse($daten['datum_von']));
+        $ausgabe = Ausgabe::create([
+            'turnier_id' => $turnier->id,
+            'halle_id' => $daten['halle_id'] ?? $turnier->halle_id,
+            'saison' => $saison,
+            'titel' => filled($daten['titel'] ?? null) ? $daten['titel'] : $turnier->name.' '.$saison,
+            'datum_von' => $daten['datum_von'],
+            'datum_bis' => $daten['datum_bis'] ?? null,
+            'status' => 'planung',
+        ]);
+        Aktivitaet::protokolliere('ausgabe.erstellt', 'Turnier erstellt: '.$ausgabe->titel, $ausgabe);
 
         $this->benachrichtiger->sende(
             User::where('aktiv', true)->get(), 'ausgabe', 'Neues Turnier: '.$ausgabe->titel,
             'Die Planung für '.$ausgabe->datumText().' hat begonnen. Schau dir deine Aufgaben an.',
             route('ausgaben.show', $ausgabe), $request->user()
         );
+
+        // Gibt es eine fruehere Saison, koennen die Ressorts deren Aufgaben uebernehmen
+        if (Saison::vorherige($saison)) {
+            return redirect()->route('uebernahme.index', Saison::slug($saison))->with('erfolg', 'Turnier erstellt. Jetzt übernimmt jedes Ressort seine Aufgaben aus der letzten Saison.');
+        }
 
         return redirect()->route('ausgaben.show', $ausgabe)->with('erfolg', 'Turnier erstellt. Viel Erfolg bei der Planung!');
     }
@@ -231,11 +200,11 @@ class AusgabeController extends Controller
         $ausgabe->load('turnier');
         $ressortId = $request->integer('ressort') ?: null;
 
-        $aufgaben = $ausgabe->aufgaben()->with(['ressort', 'verantwortlich', 'vorlage', 'erkenntnisse.user'])
+        $aufgaben = $ausgabe->aufgaben()->with(['ressort', 'verantwortlich', 'erkenntnisse.user'])
             ->when($ressortId, fn ($q) => $q->where('ressort_id', $ressortId))
             ->orderBy('ressort_id')->orderBy('faellig_am')->get();
 
-        $erkenntnisse = Erkenntnis::with(['user', 'vorlage', 'aufgabe', 'ressort'])
+        $erkenntnisse = Erkenntnis::with(['user', 'aufgabe', 'ressort'])
             ->where('ausgabe_id', $ausgabe->id)
             ->when($ressortId, fn ($q) => $q->where('ressort_id', $ressortId))
             ->latest()->get();
@@ -253,7 +222,7 @@ class AusgabeController extends Controller
             'ressorts' => Ressort::orderBy('sortierung')->get(),
             'ressortId' => $ressortId,
             'aufwand' => $aufwand,
-            'ohneVorlage' => $aufgaben->whereNull('vorlage_id')->where('status', 'erledigt'),
+            'naechsteSaison' => \App\Support\Saison::alle()->first(fn ($s) => \App\Support\Saison::vorherige($s) === $ausgabe->saison),
         ]);
     }
 

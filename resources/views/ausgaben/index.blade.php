@@ -1,6 +1,6 @@
 <x-app titel="Turniere">
     <x-seitenkopf titel="Turniere" ueber="Planung">
-        <x-slot:unter>Eine Saison umfasst die Turniere eines Vereinsjahres, z. B. Dezember und Februar. Jedes Turnier entsteht aus dem Jahresplan.</x-slot:unter>
+        <x-slot:unter>Eine Saison umfasst die Turniere eines Vereinsjahres, z. B. Dezember und Februar. Bei einer neuen Saison übernimmt jedes Ressort seine Aufgaben aus der letzten.</x-slot:unter>
         <x-slot:aktionen>
             @can('ausgaben-verwalten')
                 <a href="{{ route('ausgaben.create') }}" class="knopf-leise"><x-icon name="plus" class="h-4 w-4" /> Einzelnes Turnier</a>
@@ -24,7 +24,7 @@
     </div>
 
     @if ($ausgaben->isEmpty())
-        <div class="karte"><x-leer icon="pokal" titel="Noch kein Turnier" text="Plane die erste Saison: Daten der Turniere wählen, dann schlägt der Assistent alle Aufgaben aus dem Jahresplan vor." /></div>
+        <div class="karte"><x-leer icon="pokal" titel="Noch kein Turnier" text="Plane die erste Saison: Daten der Turniere wählen, dann die Aufgaben erfassen. Ab der zweiten Saison übernimmt ihr sie aus der letzten." /></div>
     @else
         <div class="space-y-8">
             @foreach ($ausgaben->groupBy('saison') as $saison => $turnierListe)
@@ -40,7 +40,12 @@
                             <p class="label">Saison</p>
                             <h2 class="titel text-xl">{{ $saison }}</h2>
                         </div>
-                        <div class="flex w-56 items-center gap-2"><x-fortschritt :prozent="$sp" /><span class="label w-10 text-right">{{ $sp }}%</span></div>
+                        <div class="flex flex-wrap items-center gap-4">
+                            @if (\App\Support\Saison::vorherige($saison))
+                                <a href="{{ route('uebernahme.index', \App\Support\Saison::slug($saison)) }}" class="label flex items-center gap-1 hover:text-rot"><x-icon name="wiederholen" class="h-3.5 w-3.5" /> Übernahme</a>
+                            @endif
+                            <div class="flex w-56 items-center gap-2"><x-fortschritt :prozent="$sp" /><span class="label w-10 text-right">{{ $sp }}%</span></div>
+                        </div>
                     </div>
                     <div class="grid gap-4 md:grid-cols-2">
                         @foreach ($turnierListe->sortBy('datum_von') as $a)

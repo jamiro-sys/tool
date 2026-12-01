@@ -42,7 +42,7 @@ class AufgabenAssistent
 
     /**
      * @param  UploadedFile[]  $dateien
-     * @param  array{art: string, ressort?: ?Ressort, turnier?: ?string, ressorts: Collection, turniere: Collection}  $kontext
+     * @param  array{ressort?: ?Ressort, turnier?: ?string, ressorts: Collection, turniere: Collection}  $kontext
      * @return array{aufgaben: array<int, array>, hinweis: ?string}
      */
     public function vorschlaege(string $text, array $dateien, array $kontext): array
@@ -98,9 +98,7 @@ class AufgabenAssistent
     {
         $ressorts = $kontext['ressorts']->map(fn ($r) => '- '.$r->name.' (Kürzel '.$r->kuerzel.')'.($r->auftrag ? ': '.str($r->auftrag)->limit(160) : ''))->implode("\n");
         $turniere = $kontext['turniere']->map(fn ($t) => '- '.$t->name.($t->kurz ? ' ('.$t->kurz.')' : ''))->implode("\n");
-        $ziel = $kontext['art'] === 'jahresplan'
-            ? 'Die Aufgaben kommen in den Jahresplan, also in die Liste der Aufgaben, die bei jedem Turnier wiederkommen.'
-            : 'Die Aufgaben kommen ins Turnier «'.($kontext['turnier'] ?? 'nächstes Turnier').'» beim Ressort «'.($kontext['ressort']?->name ?? '').'».';
+        $ziel = 'Die Aufgaben kommen ins Turnier «'.($kontext['turnier'] ?? 'nächstes Turnier').'» beim Ressort «'.($kontext['ressort']?->name ?? '').'».';
 
         return <<<TXT
         Du hilfst dem Organisationskomitee (OK) des Raiffeisen-Hallencups des FC Münsterlingen, Aufgaben in ihr OK-Tool zu übertragen.
@@ -120,9 +118,7 @@ class AufgabenAssistent
         - abstand_tage: bei «vor» und «nach» die Anzahl Tage (1 Woche = 7, 1 Monat = 30), sonst null. Ein konkretes Datum rechnest du nur um, wenn das Turnierdatum bekannt ist; sonst «ohne».
         - aufwand_minuten: nur wenn ein Aufwand genannt ist, sonst null.
         - prioritaet: «hoch» nur bei deutlich Wichtigem oder Fristen, sonst «normal».
-        - jedes_jahr: true, wenn die Aufgabe offensichtlich jedes Jahr wiederkommt, false bei Einmaligem.
         - pro_saison: true, wenn die Aufgabe nur einmal pro Saison für alle Turniere zusammen anfällt (z. B. Sponsoren anfragen, Saisonbudget, Plakat mit allen Daten), sonst false.
-        - turnierarten: Namen der Turnierarten, für die die Aufgabe gilt; leere Liste, wenn sie für alle gilt oder pro_saison true ist.
         - checkliste: Unterpunkte, wenn der Text welche nennt, sonst leere Liste.
         Doppelte Aufgaben fasst du zusammen. Unter hinweis notierst du kurz, was unklar war, sonst null.
         TXT;
@@ -147,12 +143,10 @@ class AufgabenAssistent
                             'abstand_tage' => $oderNull(['type' => 'integer']),
                             'aufwand_minuten' => $oderNull(['type' => 'integer']),
                             'prioritaet' => ['type' => 'string', 'enum' => ['tief', 'normal', 'hoch']],
-                            'jedes_jahr' => ['type' => 'boolean'],
                             'pro_saison' => ['type' => 'boolean'],
-                            'turnierarten' => ['type' => 'array', 'items' => ['type' => 'string']],
                             'checkliste' => ['type' => 'array', 'items' => ['type' => 'string']],
                         ],
-                        'required' => ['titel', 'beschreibung', 'ressort', 'wann', 'abstand_tage', 'aufwand_minuten', 'prioritaet', 'jedes_jahr', 'pro_saison', 'turnierarten', 'checkliste'],
+                        'required' => ['titel', 'beschreibung', 'ressort', 'wann', 'abstand_tage', 'aufwand_minuten', 'prioritaet', 'pro_saison', 'checkliste'],
                         'additionalProperties' => false,
                     ],
                 ],
@@ -163,7 +157,7 @@ class AufgabenAssistent
         ];
     }
 
-    /** Antwort in Formularwerte des Tools uebersetzen (Ressort-ID, Abstand, Turnierart-IDs). */
+    /** Antwort in Formularwerte des Tools uebersetzen (Ressort-ID, Abstand). */
     protected function aufbereiten(array $antwort, array $kontext): array
     {
         $finde = function (?string $name, Collection $liste, array $felder) {
@@ -177,7 +171,7 @@ class AufgabenAssistent
         };
 
         $aufgaben = collect($antwort['aufgaben'] ?? [])->filter(fn ($a) => filled($a['titel'] ?? null))->map(function ($a) use ($kontext, $finde) {
-            $ressort = $kontext['art'] === 'ressort' && ! empty($kontext['ressort']) ? $kontext['ressort'] : $finde($a['ressort'] ?? null, $kontext['ressorts'], ['name', 'kuerzel']);
+            $ressort = ! empty($kontext['ressort']) ? $kontext['ressort'] : $finde($a['ressort'] ?? null, $kontext['ressorts'], ['name', 'kuerzel']);
             $abstand = max(0, (int) ($a['abstand_tage'] ?? 0));
             [$tage, $bezug] = match ($a['wann'] ?? 'ohne') {
                 'vor' => [$abstand, 'beginn'],
@@ -186,7 +180,6 @@ class AufgabenAssistent
                 'nach' => [-$abstand, 'ende'],
                 default => [null, 'beginn'],
             };
-            $turniere = collect($a['turnierarten'] ?? [])->map(fn ($t) => $finde($t, $kontext['turniere'], ['name', 'kurz'])?->id)->filter()->unique()->values()->all();
 
             return [
                 'titel' => mb_substr(trim($a['titel']), 0, 200),
@@ -196,9 +189,7 @@ class AufgabenAssistent
                 'bezug' => $bezug,
                 'aufwand' => filled($a['aufwand_minuten'] ?? null) ? round(max(0, (int) $a['aufwand_minuten']) / 60, 2) : null,
                 'prioritaet' => in_array($a['prioritaet'] ?? null, ['tief', 'normal', 'hoch'], true) ? $a['prioritaet'] : 'normal',
-                'jedes_jahr' => (bool) ($a['jedes_jahr'] ?? false),
                 'pro_saison' => (bool) ($a['pro_saison'] ?? false),
-                'turniere' => ($a['pro_saison'] ?? false) ? [] : $turniere,
                 'checkliste' => collect($a['checkliste'] ?? [])->map(fn ($p) => trim((string) $p))->filter()->values()->all(),
             ];
         })->values()->all();

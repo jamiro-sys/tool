@@ -1,9 +1,12 @@
-@props(['titel' => null, 'beschreibung' => null])
+@props(['titel' => null, 'beschreibung' => null, 'seoTitel' => null])
 @php
     $reiter = \App\Support\Webseite::reiter();
     $band = \App\Support\Webseite::ankuendigung();
     $haupt = \App\Models\Sponsor::where('hauptsponsor', true)->orderBy('sortierung')->first();
     $eingeloggt = auth()->check();
+    $kopf = \App\Support\Webseite::kopf();
+    $social = \App\Support\Webseite::social();
+    $recht = \App\Support\Webseite::rechtlicheLinks();
 @endphp
 <!DOCTYPE html>
 <html lang="de-CH">
@@ -11,8 +14,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#B8161C">
-    <title>{{ $titel ? $titel.' | ' : '' }}Raiffeisen-Hallencup FC Münsterlingen</title>
-    <meta name="description" content="{{ $beschreibung ?? 'Raiffeisen-Hallencup des FC Münsterlingen: Turniere, Spielplan, Infos und Sponsoren.' }}">
+    <title>{{ $seoTitel ?: ($titel ? $titel.' | ' : '').'Raiffeisen-Hallencup FC Münsterlingen' }}</title>
+    <meta name="description" content="{{ $beschreibung ?: 'Raiffeisen-Hallencup des FC Münsterlingen: Turniere, Spielplan, Infos und Sponsoren.' }}">
+    <meta property="og:title" content="{{ $seoTitel ?: ($titel ? $titel.' | ' : '').'Raiffeisen-Hallencup' }}">
+    <meta property="og:description" content="{{ $beschreibung ?: 'Raiffeisen-Hallencup des FC Münsterlingen: Turniere, Spielplan, Infos und Sponsoren.' }}">
     <link rel="icon" href="/favicon.ico?v=2" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png?v=2">
     <link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png?v=2">
@@ -21,7 +26,7 @@
 </head>
 <body class="flex min-h-screen flex-col bg-kreide" data-webseite>
     <div x-data="{ menue: false }" class="sticky top-0 z-30">
-        <x-anstoss :href="route('webseite.start')" unter="FC MÜNSTERLINGEN">
+        <x-anstoss :href="route('webseite.start')" :zeile1="$kopf['zeile1']" :zeile2="$kopf['zeile2']" :unter="$kopf['zeile3']">
             <button type="button" class="flex h-11 w-11 items-center justify-center text-white md:hidden" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">
                 <svg x-show="!menue" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                 <svg x-show="menue" x-cloak class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -70,8 +75,21 @@
                 <img src="{{ asset('img/raiffeisen-logo.svg') }}" alt="Raiffeisenbank Regio Altnau" class="h-10 w-auto">
             @endif
         </div>
-        <div class="bg-nacht py-3 text-[11px] text-white/70">
-            <div class="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-[6%] md:px-[4%]"><span>Raiffeisen-Hallencup | FC Münsterlingen</span><a href="{{ route('start') }}" class="hover:text-white">{{ $eingeloggt ? 'Zum OK-Tool' : 'Login OK' }}</a></div>
+        <div class="bg-nacht py-4 text-[11px] text-white/70">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-[6%] md:px-[4%]">
+                <span>{{ $kopf['fuss'] }}</span>
+                @if ($social)
+                    <ul class="flex flex-wrap items-center gap-1" data-social>
+                        @foreach ($social as $netz => $url)
+                            <li><a href="{{ $url }}" target="_blank" rel="noopener" class="flex h-10 w-10 items-center justify-center text-white/80 hover:bg-white/10 hover:text-white" aria-label="{{ \App\Support\Webseite::SOCIAL[$netz][0] }}" title="{{ \App\Support\Webseite::SOCIAL[$netz][0] }}">@include('webseite._social', ['netz' => $netz])</a></li>
+                        @endforeach
+                    </ul>
+                @endif
+                <span class="flex flex-wrap gap-x-4 gap-y-1">
+                    @foreach ($recht as $r)<a href="{{ $r['url'] }}" class="hover:text-white" data-recht>{{ $r['name'] }}</a>@endforeach
+                    <a href="{{ route('start') }}" class="hover:text-white">{{ $eingeloggt ? 'Zum OK-Tool' : 'Login OK' }}</a>
+                </span>
+            </div>
         </div>
     </footer>
 </body>

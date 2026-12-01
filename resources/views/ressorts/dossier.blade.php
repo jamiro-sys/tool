@@ -39,10 +39,12 @@
         </section>
 
         <section class="mt-8">
-            <h2 class="titel border-b-2 border-rot pb-1 text-lg">3. Jahresplan</h2>
-            @foreach ($ressort->vorlagen as $v)
+            @php $saisonAufgaben = $ressort->saisonAufgaben()->sortBy(fn ($a) => [$a->ausgabe->datum_von->timestamp, -($a->tage_vorher ?? -9999)]); @endphp
+            <h2 class="titel border-b-2 border-rot pb-1 text-lg">3. Aufgaben {{ $saisonAufgaben->isNotEmpty() ? 'der Saison '.$saisonAufgaben->first()->ausgabe->saison : '' }}</h2>
+            @if ($saisonAufgaben->isEmpty())<p class="mt-3 text-sm text-beton">[Noch keine Aufgaben erfasst]</p>@endif
+            @foreach ($saisonAufgaben as $v)
                 <article class="mt-4 border-l-4 border-nacht/15 pl-4" style="break-inside: avoid">
-                    <p class="label">{{ $v->zeitpunktText() }} | {{ $v->turniere->isNotEmpty() ? 'nur '.$v->turniere->pluck('name')->implode(' und ') : 'alle Turnierarten' }} @if ($v->aufwand_std) | ca. {{ \App\Support\Aufwand::text($v->aufwand_std) }} @endif</p>
+                    <p class="label">{{ $v->tage_vorher !== null ? $v->wannText() : ($v->faellig_am ? $v->faellig_am->format('d.m.Y') : 'ohne Termin') }} | {{ $v->saison_aufgabe ? 'ganze Saison' : $v->ausgabe->turnier?->name }} @if ($v->aufwand_effektiv ?: $v->aufwand_geplant) | ca. {{ \App\Support\Aufwand::text($v->aufwand_effektiv ?: $v->aufwand_geplant) }} @endif</p>
                     <h3 class="mt-0.5 text-base font-bold normal-case">{{ $v->titel }}</h3>
                     @if ($v->beschreibung)<p class="prosa mt-1">{{ $v->beschreibung }}</p>@endif
                     @if ($v->anleitung)<div class="prosa mt-2 bg-kreide p-3">{{ $v->anleitung }}</div>@else<p class="mt-1 text-sm text-beton">[Anleitung fehlt]</p>@endif

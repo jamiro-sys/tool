@@ -1,15 +1,14 @@
-{{-- Fenster "Mit Claude erfassen". Erwartet $art ('jahresplan' | 'ressort'), optional $ressort --}}
+{{-- Fenster "Mit Claude erfassen". Erwartet $ressort; die Aufgaben kommen ins gewaehlte Turnier --}}
 @php $bereit = app(\App\Services\AufgabenAssistent::class)->bereit(); @endphp
-<x-modal name="assistent" titel="Mit Claude erfassen" :auf="$errors->has('assistent') || ($errors->any() && old('art') === $art)">
+<x-modal name="assistent" titel="Mit Claude erfassen" :auf="$errors->has('assistent') || ($errors->any() && old('ressort_id') == $ressort->id)">
     @if (! $bereit)
         <p class="text-sm">Der Claude-Assistent ist noch nicht eingerichtet.</p>
         @can('admin')<a href="{{ route('admin.system') }}#claude" class="knopf-rot mt-4">Schlüssel unter Admin > System eintragen</a>@else<p class="mt-2 text-sm text-beton">Bitte bei der Admin-Person melden.</p>@endcan
     @else
         <form method="POST" action="{{ route('assistent.vorschlag') }}" enctype="multipart/form-data" class="space-y-4" x-data="{ laeuft: false, namen: [] }" x-on:submit="laeuft = true">@csrf
-            <input type="hidden" name="art" value="{{ $art }}">
-            @if (! empty($ressort))<input type="hidden" name="ressort_id" value="{{ $ressort->id }}">@endif
+            <input type="hidden" name="ressort_id" value="{{ $ressort->id }}">
             <p class="text-sm text-beton">
-                {{ $art === 'jahresplan' ? 'Füge Notizen, eine Liste oder ein altes Protokoll ein. Claude macht daraus Aufgaben für den Jahresplan, mit Ressort und Zeitpunkt.' : 'Füge Notizen oder eine Liste ein. Claude macht daraus Aufgaben für '.$ressort->name.'.' }}
+                Füge Notizen oder eine Liste ein. Claude macht daraus Aufgaben für {{ $ressort->name }}.
                 Du prüfst alles, bevor etwas gespeichert wird.
             </p>
             @error('assistent')<p class="border-l-4 border-gelb bg-gelb/10 px-3 py-2 text-sm">{{ $message }}</p>@enderror

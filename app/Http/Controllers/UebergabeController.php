@@ -23,7 +23,7 @@ class UebergabeController extends Controller
 
         return view('uebergaben.index', [
             'uebergaben' => Uebergabe::with(['ressort', 'von', 'an'])->latest()->get(),
-            'ressorts' => Ressort::with('mitglieder', 'vorlagen', 'kontakte', 'wissen')->orderBy('sortierung')->get(),
+            'ressorts' => Ressort::with('mitglieder', 'kontakte', 'wissen')->orderBy('sortierung')->get(),
         ]);
     }
 
@@ -62,7 +62,7 @@ class UebergabeController extends Controller
 
     public function show(Uebergabe $uebergabe)
     {
-        $uebergabe->load(['ressort.mitglieder', 'ressort.vorlagen', 'ressort.kontakte', 'ressort.wissen', 'von', 'an']);
+        $uebergabe->load(['ressort.mitglieder', 'ressort.kontakte', 'ressort.wissen', 'von', 'an']);
         $offen = Aufgabe::where('ressort_id', $uebergabe->ressort_id)->offen()
             ->whereHas('ausgabe', fn ($q) => $q->where('status', '!=', 'abgeschlossen'))
             ->with('verantwortlich', 'ausgabe')->orderBy('faellig_am')->get();

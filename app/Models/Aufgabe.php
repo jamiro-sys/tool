@@ -18,8 +18,10 @@ class Aufgabe extends Model
         'entfaellt' => 'Entfällt',
     ];
 
+    public const PRIORITAETEN = ['tief' => 'Tief', 'normal' => 'Normal', 'hoch' => 'Hoch'];
+
     protected $fillable = [
-        'ausgabe_id', 'vorlage_id', 'ressort_id', 'verantwortlich_id', 'begleitung_id', 'titel',
+        'ausgabe_id', 'vorlage_id', 'herkunft_id', 'ressort_id', 'verantwortlich_id', 'begleitung_id', 'titel',
         'beschreibung', 'anleitung', 'faellig_am', 'tage_vorher', 'bezug', 'saison_aufgabe', 'status', 'prioritaet', 'aufwand_geplant',
         'aufwand_effektiv', 'checkliste', 'erledigt_am', 'erledigt_von', 'erinnert_am',
     ];
@@ -46,6 +48,46 @@ class Aufgabe extends Model
     public function vorlage(): BelongsTo
     {
         return $this->belongsTo(Vorlage::class);
+    }
+
+    /** Aufgabe der letzten Saison, aus der diese uebernommen wurde. */
+    public function herkunft(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'herkunft_id');
+    }
+
+    /** Uebernahmen dieser Aufgabe in spaetere Saisons. */
+    public function uebernahmen(): HasMany
+    {
+        return $this->hasMany(self::class, 'herkunft_id');
+    }
+
+    /**
+     * Fruehere Durchfuehrungen derselben Aufgabe: zuerst die Kette der Uebernahmen,
+     * bei alten Daten ergaenzt um Aufgaben aus demselben frueheren Jahresplan-Eintrag.
+     */
+    public function frueher(int $anzahl = 5): \Illuminate\Support\Collection
+    {
+        $liste = collect();
+        $gesehen = [$this->id];
+        $a = $this;
+        while ($a->herkunft_id && $liste->count() < $anzahl && ! in_array($a->herkunft_id, $gesehen, true)) {
+            $a = self::with('ausgabe', 'verantwortlich')->find($a->herkunft_id);
+            if (! $a) {
+                break;
+            }
+            $gesehen[] = $a->id;
+            $liste->push($a);
+        }
+        $vorlageId = $liste->last()?->vorlage_id ?? $this->vorlage_id;
+        $bis = ($liste->last() ?? $this)->ausgabe?->datum_von;
+        if ($vorlageId && $bis && $liste->count() < $anzahl) {
+            $liste = $liste->merge(self::with('ausgabe', 'verantwortlich')->where('vorlage_id', $vorlageId)->whereNotIn('id', $gesehen)
+                ->whereHas('ausgabe', fn ($q) => $q->where('datum_von', '<', $bis))
+                ->latest('faellig_am')->limit($anzahl - $liste->count())->get());
+        }
+
+        return $liste->values();
     }
 
     public function ressort(): BelongsTo
