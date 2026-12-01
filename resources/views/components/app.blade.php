@@ -9,9 +9,10 @@
     <meta name="vapid-key" content="{{ config('services.webpush.public_key') }}">
     <title>{{ isset($titel) ? $titel.' | ' : '' }}{{ \App\Models\Einstellung::wertSicher('tool_name', 'OK-Tool') }}</title>
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
-    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 @php
