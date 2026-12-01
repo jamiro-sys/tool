@@ -26,7 +26,11 @@
 
     @case('galerie')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
-        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['raster' => 'Raster (gleich grosse Vorschaubilder)', 'mosaik' => 'Mosaik (ganze Bilder, hoch und quer gemischt)', 'karussell' => 'Karussell (ein grosses Bild, wischen)']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Raster und Mosaik. Beim Karussell: Vorschaubilder darunter.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Bilder pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['fuellen' => 'Fläche füllen (zugeschnitten)', 'ganz' => 'Ganzes Bild zeigen']])
+        @include('admin.bausteine._haken', $p + ['k' => 'auto', 'label' => 'Karussell wechselt von selbst (alle 5 Sekunden)', 'klasse' => 'sm:col-span-2'])
         @php
             $altBilder = $alt ? (array) old('daten.bilder', []) : [];
             $galerie = collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null),
@@ -241,7 +245,8 @@
 
     @case('team')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Unser OK'])
-        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Personen pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Personen pro Zeile am PC', 'optionen' => [2 => '2 (gross)', 3 => '3', 4 => '4', 5 => '5', 6 => '6', 7 => '7', 8 => '8 (klein)'], 'hilfe' => 'Je mehr pro Zeile, desto kleiner die Fotos.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Personen pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
         @include('admin.bausteine._wahl', $p + ['k' => 'form', 'label' => 'Form der Fotos', 'optionen' => ['quadrat' => 'Quadratisch', 'hoch' => 'Hochformat', 'rund' => 'Rund']])
         @php
             $alteBilder = collect((array) $b->wert('personen', []))->pluck('bild')->filter()->all();

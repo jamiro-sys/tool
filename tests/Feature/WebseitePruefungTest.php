@@ -261,4 +261,30 @@ class WebseitePruefungTest extends OkTestCase
         $this->actingAs($this->admin())->delete(route('admin.webseite.block.loeschen', $b));
         Storage::disk('local')->assertMissing($fotoA);
     }
+
+    public function test_galerie_karussell_mosaik_und_team_groesse(): void
+    {
+        Storage::fake('local');
+        $g = $this->block('infos', 'galerie');
+        $bilder = ['neue_bilder' => [UploadedFile::fake()->image('a.jpg', 800, 600), UploadedFile::fake()->image('b.jpg', 600, 800), UploadedFile::fake()->image('c.jpg', 800, 600)]];
+        $this->speichern($g, ['titel' => 'Turnier QQ', 'anzeige' => 'karussell', 'spalten' => 6, 'spalten_handy' => 1, 'auto' => 1, 'karussell_bild' => 'ganz'], $bilder)->assertSessionHasNoErrors();
+        $this->assertTrue($g->fresh()->wert('auto'));
+        auth()->logout();
+        $html = $this->get('/infos')->getContent();
+        $this->assertStringContainsString('data-karussell', $html);
+        $this->assertStringContainsString('karussell(3, true)', $html);
+        $this->assertStringContainsString('object-contain', $html);
+        // 3 grosse Bilder und 3 Vorschaubilder
+        $this->assertSame(3, substr_count($html, 'gross ansehen'));
+        $this->assertSame(3, preg_match_all('/x-on:click="kGehe\(\d+\)"/', $html));
+        $this->speichern($g, ['titel' => 'Turnier QQ', 'anzeige' => 'mosaik', 'spalten' => 5, 'spalten_handy' => 2]);
+        auth()->logout();
+        $this->get('/infos')->assertSee('galerie-mosaik', false)->assertSee('--n: 5; --nh: 2', false);
+        $this->speichern($g, ['anzeige' => 'kreis', 'spalten' => 9])->assertSessionHasErrors(['daten.anzeige', 'daten.spalten']);
+
+        $t = $this->block('infos', 'team');
+        $this->speichern($t, ['titel' => 'OK QQ', 'spalten' => 8, 'spalten_handy' => 3, 'form' => 'hoch', 'personen' => [['name' => 'Anna QQ', 'rolle' => 'Präsidentin']]])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/infos')->assertSee('--n: 8; --nh: 3', false)->assertSee('aspect-[4/5]', false);
+    }
 }

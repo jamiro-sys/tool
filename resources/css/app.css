@@ -247,3 +247,19 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
 .gst-mitte .webtext ul, .gst-mitte .webtext ol, .gst-rechts .webtext ul, .gst-rechts .webtext ol { display: inline-block; text-align: left; }
 /* Im Bearbeitungsfeld bleibt die Werkzeugleiste unter dessen Kopf */
 .gestalten-panel .texteditor-leiste { top: 3.6rem; }
+
+/* Team und Galerie: Anzahl pro Zeile frei (--n am PC, --nh am Handy) */
+.team-liste > li { width: calc((100% - (var(--nh) - 1) * var(--abstand, 1rem)) / var(--nh)); }
+.team-liste.gap-3 { --abstand: 0.75rem; }
+@media (min-width: 640px) { .team-liste > li { width: calc((100% - (min(var(--n), 4) - 1) * var(--abstand, 1rem)) / min(var(--n), 4)); } }
+@media (min-width: 1024px) { .team-liste > li { width: calc((100% - (var(--n) - 1) * var(--abstand, 1rem)) / var(--n)); } }
+.galerie-raster { display: grid; grid-template-columns: repeat(var(--nh), minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 640px) { .galerie-raster { grid-template-columns: repeat(min(var(--n), 3), minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .galerie-raster { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+.galerie-mosaik { column-count: var(--nh); column-gap: 0.5rem; }
+.galerie-mosaik > li { break-inside: avoid; margin-bottom: 0.5rem; }
+@media (min-width: 640px) { .galerie-mosaik { column-count: min(var(--n), 3); } }
+@media (min-width: 1024px) { .galerie-mosaik { column-count: var(--n); } }
+.karussell-spur { display: flex; transition: transform 0.45s ease; }
+@media (prefers-reduced-motion: reduce) { .karussell-spur { transition: none; } }
+.karussell-daumen { scrollbar-width: thin; }

@@ -132,7 +132,7 @@ class WebseiteBausteineTest extends OkTestCase
             'titel' => [['ueber' => 'Ueber QQ', 'titel' => "Titel\nQQ", 'text' => 'Einleitung QQ'], [], ['Ueber QQ', 'Titel<br />', 'Einleitung QQ']],
             'text' => [['titel' => 'Text QQ', 'text' => "- Punkt QQ\n> [Anmelden QQ](https://example.ch)"], [], ['Text QQ', '<li>Punkt QQ</li>', 'Anmelden QQ']],
             'bild' => [['breite' => 'schmal', 'text' => 'Unterschrift QQ'], ['bild' => UploadedFile::fake()->image('b.png', 300, 200)], ['Unterschrift QQ', 'data-bild="schmal"']],
-            'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie', 'lg:grid-cols-4']],
+            'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie="raster"', '--n: 4']],
             'video' => [['titel' => 'Video QQ', 'url' => 'https://youtu.be/dQw4w9WgXcQ'], [], ['Video QQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']],
             'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
             'links' => [['titel' => 'Links QQ', 'eintraege' => [['text' => 'Link QQ', 'link' => 'https://example.ch', 'info' => 'Info QQ']]], [], ['Links QQ', 'Link QQ', 'Info QQ', 'data-links']],

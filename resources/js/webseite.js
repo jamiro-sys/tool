@@ -45,6 +45,40 @@ Alpine.data('galerie', (bilder) => ({
     },
 }));
 
+/* Karussell in der Galerie: Pfeile, Vorschaubilder, Wischen, auf Wunsch automatisch (pausiert bei Maus, Fokus und Grossansicht) */
+Alpine.data('karussell', (anzahl, auto) => ({
+    pos: 0,
+    anzahl,
+    pause: false,
+    x: null,
+    init() {
+        const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (auto && anzahl > 1 && !ruhig) {
+            this.uhr = setInterval(() => {
+                if (!this.pause && !this.offen && !document.hidden) this.kGehe(this.pos + 1);
+            }, 5000);
+        }
+    },
+    destroy() {
+        clearInterval(this.uhr);
+    },
+    kGehe(i) {
+        this.pos = (i + this.anzahl) % this.anzahl;
+        const leiste = this.$refs.daumen;
+        const d = leiste?.children[this.pos];
+        if (leiste && d) leiste.scrollTo({ left: d.offsetLeft - leiste.offsetLeft - (leiste.clientWidth - d.clientWidth) / 2, behavior: 'smooth' });
+    },
+    kStart(e) {
+        this.x = e.changedTouches[0].clientX;
+    },
+    kEnde(e) {
+        if (this.x === null) return;
+        const dx = e.changedTouches[0].clientX - this.x;
+        this.x = null;
+        if (Math.abs(dx) > 40) this.kGehe(this.pos + (dx < 0 ? 1 : -1));
+    },
+}));
+
 /* Countdown bis zu einer Zeit (ISO) */
 Alpine.data('countdown', (ziel) => ({
     ende: new Date(ziel).getTime(),

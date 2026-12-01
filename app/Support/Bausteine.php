@@ -23,7 +23,7 @@ class Bausteine
         'titel' => ['Seitentitel', 'Überzeile, grosser Titel und kurzer Einleitungstext.', 'titel'],
         'text' => ['Text', 'Absätze mit Zwischentiteln, Aufzählungen, Links und Knöpfen.', 'text'],
         'bild' => ['Bild', 'Ein Foto mit Bildunterschrift, schmal, breit oder über die ganze Breite.', 'bild'],
-        'galerie' => ['Bildergalerie', 'Viele Fotos im Raster, gross ansehen und wischen.', 'galerie'],
+        'galerie' => ['Bildergalerie', 'Fotos als Raster, Mosaik oder Karussell, z. B. vom Turnier.', 'galerie'],
         'video' => ['Video', 'YouTube- oder Vimeo-Video, lädt erst nach einem Klick.', 'video'],
         'knopf' => ['Knöpfe', 'Bis zu vier Knöpfe, z. B. Anmelden oder Spielplan.', 'knopf'],
         'links' => ['Links', 'Liste mit Links, z. B. Verband, Anmeldung, Partner, Fotos.', 'links'],
@@ -217,7 +217,7 @@ class Bausteine
             'titel' => ['ueber' => '', 'titel' => '', 'text' => '', 'gross' => false],
             'text' => ['titel' => '', 'text' => '', 'akzent' => false],
             'bild' => ['bild' => null, 'text' => '', 'alt' => '', 'breite' => 'breit', 'link' => ''],
-            'galerie' => ['titel' => '', 'spalten' => 3, 'bilder' => []],
+            'galerie' => ['titel' => '', 'anzeige' => 'raster', 'spalten' => 3, 'spalten_handy' => 2, 'auto' => false, 'karussell_bild' => 'fuellen', 'bilder' => []],
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
             'links' => ['titel' => '', 'eintraege' => []],
@@ -230,7 +230,7 @@ class Bausteine
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
             'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
             'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal'],
-            'team' => ['titel' => '', 'spalten' => 4, 'form' => 'quadrat', 'personen' => []],
+            'team' => ['titel' => '', 'spalten' => 4, 'spalten_handy' => 2, 'form' => 'hoch', 'personen' => []],
             'faq' => ['titel' => '', 'eintraege' => []],
             'abstand' => ['groesse' => 'mittel', 'linie' => false],
             default => [],
@@ -252,7 +252,8 @@ class Bausteine
             'titel' => ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:30000'], 'daten.gross' => ['nullable', 'boolean']],
             'text' => $titel + ['daten.text' => ['nullable', 'string', 'max:100000'], 'daten.akzent' => ['nullable', 'boolean']],
             'bild' => $bild + ['daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])], 'daten.link' => self::LINK],
-            'galerie' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
+            'galerie' => $titel + ['daten.anzeige' => ['nullable', Rule::in(['raster', 'mosaik', 'karussell'])], 'daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6])],
+                'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.auto' => ['nullable', 'boolean'], 'daten.karussell_bild' => ['nullable', Rule::in(['fuellen', 'ganz'])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
                 'daten.bilder.*.pos' => ['nullable', 'integer', 'min:0', 'max:9999'], 'daten.bilder.*.entfernen' => ['nullable', 'boolean'],
                 'neue_bilder' => ['nullable', 'array', 'max:40'], 'neue_bilder.*' => array_slice(WebseiteBild::REGELN, 1)],
             'video' => $titel + ['daten.url' => ['nullable', 'string', 'max:300', function (string $a, mixed $wert, Closure $fehler) {
@@ -278,7 +279,7 @@ class Bausteine
             'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
-            'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])],
+            'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])],
                 'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
                 'daten.personen.*.text' => ['nullable', 'string', 'max:500'], 'daten.personen.*.email' => ['nullable', 'email', 'max:150'],
                 'daten.personen.*.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/'], 'daten.personen.*.bild' => ['nullable', 'string', 'max:200'],
@@ -355,12 +356,12 @@ class Bausteine
                 $d[$k] = $text($k);
             }
         }
-        foreach (['gross', 'akzent', 'band', 'kopfzeile', 'linie'] as $k) {
+        foreach (['gross', 'akzent', 'band', 'kopfzeile', 'linie', 'auto'] as $k) {
             if (array_key_exists($k, $d)) {
                 $d[$k] = $bool($k);
             }
         }
-        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form'] as $k) {
+        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form', 'karussell_bild'] as $k) {
             if (array_key_exists($k, $d) && isset($neu[$k])) {
                 $d[$k] = (string) $neu[$k];
             }
@@ -386,6 +387,7 @@ class Bausteine
         switch ($block->typ) {
             case 'galerie':
                 $d['spalten'] = (int) ($neu['spalten'] ?? 3);
+                $d['spalten_handy'] = (int) ($neu['spalten_handy'] ?? 2);
                 $bilder = [];
                 foreach (array_values((array) ($alt['bilder'] ?? [])) as $i => $b) {
                     $f = (array) ($neu['bilder'][$i] ?? []);
@@ -439,6 +441,7 @@ class Bausteine
                 break;
             case 'team':
                 $d['spalten'] = (int) ($neu['spalten'] ?? 4);
+                $d['spalten_handy'] = (int) ($neu['spalten_handy'] ?? 2);
                 $alteBilder = collect((array) ($alt['personen'] ?? []))->pluck('bild')->filter()->values()->all();
                 $personen = [];
                 foreach ((array) ($neu['personen'] ?? []) as $i => $p) {
@@ -649,7 +652,7 @@ class Bausteine
             'titel' => $t('titel') ?: 'Name der Seite',
             'text' => $t('titel') ?: Textformat::nurText($t('text')),
             'bild' => $b->wert('bild') ? ($t('text') ?: 'Bild') : 'Noch kein Bild',
-            'galerie' => count((array) $b->wert('bilder', [])).' Bilder',
+            'galerie' => count((array) $b->wert('bilder', [])).' Bilder, '.(['raster' => 'Raster', 'mosaik' => 'Mosaik', 'karussell' => 'Karussell'][$b->wert('anzeige', 'raster')] ?? 'Raster'),
             'video' => ($v = self::video($t('url'))) ? $v['anbieter'].' '.$v['id'] : 'Noch kein Video',
             'knopf' => collect((array) $b->wert('knoepfe', []))->pluck('text')->implode(', ') ?: 'Noch keine Knöpfe',
             'links' => ($n = count((array) $b->wert('eintraege', []))) ? $n.' '.($n === 1 ? 'Link' : 'Links').': '.collect((array) $b->wert('eintraege', []))->pluck('text')->implode(', ') : 'Noch keine Links',
