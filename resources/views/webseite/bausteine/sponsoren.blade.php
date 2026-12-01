@@ -20,21 +20,21 @@
     <div class="space-y-8">
         @if ($titel !== '')<h2 class="titel text-xl">{{ $titel }}</h2>@endif
         @if ($sponsoren->isEmpty())
-            <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">Die Sponsoren werden bald vorgestellt.</p>
+            <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">{{ \App\Support\Bausteine::text($b, 'leer') }}</p>
         @endif
         @foreach ($haupt as $s)
             <div class="karte-hell border-l-4 border-rot bg-white p-6 sm:p-8" data-sponsor>
-                <p class="label text-rot">Hauptsponsor</p>
+                <p class="label text-rot">{{ \App\Support\Bausteine::text($b, 'haupt') }}</p>
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-6">
                     <h2 class="titel text-2xl sm:text-3xl">{{ $s->name }}</h2>
                     @if ($s->logo_pfad)<img src="{{ route('webseite.logo', $s) }}" alt="{{ $s->name }}" class="h-16 w-auto max-w-[260px] object-contain sm:h-20">@endif
                 </div>
-                @if ($s->url)<a href="{{ $s->url }}" target="_blank" rel="noopener" class="knopf-rahmen mt-5">Webseite besuchen</a>@endif
+                @if ($s->url)<a href="{{ $s->url }}" target="_blank" rel="noopener" class="knopf-rahmen mt-5">{{ \App\Support\Bausteine::text($b, 'besuchen') }}</a>@endif
             </div>
         @endforeach
         @if ($weitere->isNotEmpty())
             <div>
-                @if ($haupt->isNotEmpty())<h2 class="titel text-xl">Weitere Sponsoren</h2>@endif
+                @if ($haupt->isNotEmpty())<h2 class="titel text-xl">{{ \App\Support\Bausteine::text($b, 'weitere') }}</h2>@endif
                 <ul class="karte-hell mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     @foreach ($weitere as $s)
                         <li data-sponsor>

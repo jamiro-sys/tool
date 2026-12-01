@@ -2,6 +2,13 @@
 @php
     $ziel = \App\Support\Bausteine::countdownZiel($b);
     $naechstes = $b->wert('ziel') === 'naechstes' ? \App\Support\Bausteine::kommende()->first() : null;
+    $art = $b->wert('unterzeile_art', 'auto') ?: 'auto';
+    $unterzeile = match ($art) {
+        'eigen' => trim((string) $b->wert('unterzeile')),
+        'keine' => '',
+        default => $naechstes ? ($naechstes->turnier?->name ?? 'Turnier').': '.$naechstes->webseiteDatum() : '',
+    };
+    $vorbei = \App\Support\Bausteine::text($b, 'vorbei');
 @endphp
 @if ($ziel)
     @php
@@ -11,14 +18,19 @@
     @endphp
     <div x-data="countdown({{ \Illuminate\Support\Js::from($ziel->toIso8601String()) }})" data-countdown>
         @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
-        @if ($naechstes)<p class="mt-1 text-sm">{{ $naechstes->turnier?->name ?? 'Turnier' }}: {{ $naechstes->webseiteDatum() }}</p>@endif
+        @if ($unterzeile !== '')<p class="mt-1 text-sm">{{ $unterzeile }}</p>@endif
         <div class="mt-4 grid max-w-xl grid-cols-4 gap-2">
-            @foreach (['tage' => 'Tage', 'stunden' => 'Std', 'minuten' => 'Min', 'sekunden' => 'Sek'] as $k => $label)
+            @foreach (['tage', 'stunden', 'minuten', 'sekunden'] as $k)
                 <div class="{{ $kachel }} px-1 py-3 text-center sm:py-4">
                     <span class="zahl block text-3xl sm:text-5xl" x-text="{{ $k }}">{{ $werte[$k] }}</span>
-                    <span class="mt-1 block text-[10px] font-bold uppercase tracking-label opacity-75">{{ $label }}</span>
+                    <span class="mt-1 block text-[10px] font-bold uppercase tracking-label opacity-75">{{ \App\Support\Bausteine::text($b, $k) }}</span>
                 </div>
             @endforeach
         </div>
+    </div>
+@elseif ($vorbei !== '')
+    <div data-countdown-vorbei>
+        @if (trim((string) $b->wert('titel')) !== '')<h2 class="titel text-xl sm:text-2xl">{{ $b->wert('titel') }}</h2>@endif
+        <p class="mt-2 text-sm">{{ $vorbei }}</p>
     </div>
 @endif

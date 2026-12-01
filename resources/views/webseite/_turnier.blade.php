@@ -14,7 +14,7 @@
     </div>
     @if ($link)
         <a href="{{ $link->url }}" target="_blank" rel="noopener" class="flex items-center justify-between gap-3 bg-nacht px-5 py-3.5 text-xs font-bold uppercase tracking-label text-white hover:bg-nacht-hell sm:px-6">
-            Spielplan und Resultate <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>
+            {{ $knopf ?? 'Spielplan und Resultate' }} <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>
         </a>
     @endif
 </article>

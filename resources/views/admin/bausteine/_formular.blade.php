@@ -202,6 +202,8 @@
         @include('admin.bausteine._wahl', $p + ['k' => 'ziel', 'label' => 'Zählt bis', 'optionen' => ['naechstes' => 'Zum nächsten Turnier', 'datum' => 'Zu einem eigenen Datum']])
         @include('admin.bausteine._feld', $p + ['k' => 'datum', 'label' => 'Datum (nur eigenes Datum)', 'art' => 'date'])
         @include('admin.bausteine._feld', $p + ['k' => 'zeit', 'label' => 'Uhrzeit (freiwillig)', 'art' => 'time', 'hilfe' => 'z.B. 09:00 für den Anpfiff.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'unterzeile_art', 'label' => 'Zeile unter dem Titel', 'optionen' => ['auto' => 'Turnier und Datum (automatisch)', 'eigen' => 'Eigener Text', 'keine' => 'Keine Zeile']])
+        @include('admin.bausteine._feld', $p + ['k' => 'unterzeile', 'label' => 'Eigener Text unter dem Titel', 'max' => 200, 'hilfe' => 'Gilt bei «Eigener Text». Turniername und Datum kommen aus den Turnieren, unter Webseite > Turniere.'])
         @break
 
     @case('sponsoren')
@@ -261,4 +263,7 @@
         @include('admin.bausteine._haken', $p + ['k' => 'linie', 'label' => 'Mit Trennlinie', 'klasse' => 'sm:pt-6'])
         @break
 @endswitch
+@if (isset(\App\Support\Bausteine::TEXTE[$b->typ]))
+    @include('admin.bausteine._texte', $p)
+@endif
 </div>

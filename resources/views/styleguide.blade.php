@@ -180,7 +180,7 @@
                 <li>Knöpfe: bis vier Knöpfe in Rot, Nachtblau oder mit Rahmen, eckig, Versalien, links oder in der Mitte.</li>
                 <li>Tabelle: weiss, Kopfzeile als Label über einer roten Linie, feine Linien zwischen den Zeilen. Am Handy scrollt nur die Tabelle seitlich, nie die Seite.</li>
                 <li>Karte: weisse Karte mit rotem Rand links, Label, Name in der Titelschrift, Adresse und Knopf «Auf der Karte zeigen». Mit Koordinaten zusätzlich eine Karte von OpenStreetMap darüber. «Hallen der kommenden Turniere» füllt sich automatisch.</li>
-                <li>Countdown: vier nachtblaue Kacheln (Tage, Std, Min, Sek) mit grossen Zahlen, Label darunter; auf Farbflächen mit weissem Rahmen. Ohne Ziel in der Zukunft erscheint nichts.</li>
+                <li>Countdown: vier nachtblaue Kacheln (Tage, Std, Min, Sek) mit grossen Zahlen, Label darunter; auf Farbflächen mit weissem Rahmen. Zeile unter dem Titel automatisch (Turnier und Datum), eigener Text oder keine. Ist das Ziel vorbei, erscheint nichts oder ein eigener Text.</li>
                 <li>Banner: über die ganze Breite, Foto mit nachtblauer Abdeckung 60 % (kein Verlauf) und weisser Schrift, oder Farbfläche; Überzeile, grosser Titel, kurzer Text, roter Knopf.</li>
                 <li>Fragen und Antworten: weisse Liste mit rotem Rand links, Frage fett, rotes Plus rechts, das sich beim Öffnen zum Kreuz dreht.</li>
                 <li>Zwei Spalten: Bild und Text nebeneinander, am Handy Bild oben. Abstand: klein, mittel oder gross, auf Wunsch mit feiner Linie.</li>
@@ -199,6 +199,7 @@
                 <li>Links: In allen formatierten Texten eine Werkzeugleiste «Link», «Knopf», «Zwischentitel», «Aufzählung». Link-Felder schlagen alle Seiten der Webseite vor. Baustein «Links» als weisse Liste mit rotem Pfeil (schräg für fremde Seiten, gerade für eigene). Bilder können einen Link haben.</li>
                 <li>Downloads verwalten: oben die Dateien dieses Bausteins in ihrer Reihenfolge (Typ als nachtblaues Kästchen, Pfeile, Entfernen, eigener Name auf der Webseite), darunter in Kreide «Aus der Dateiablage hinzufügen» mit Suche und «Oder neue Dateien hochladen» (landen unter Allgemein / Webseite).</li>
                 <li>Fehler beim Speichern: oben im Bearbeitungsfeld ein Kasten mit rotem Rand links «Nicht gespeichert, bitte prüfen» und alle Punkte als Liste; die Eingaben bleiben erhalten. Meldungen immer auf Deutsch, ohne technische Feldnamen. Zu grosse Dateien werden schon vor dem Hochladen gemeldet (rot unter dem Feld).</li>
+                <li>Weitere Texte im Baustein: Jeder Text, den ein Baustein selbst zeigt (Beschriftungen wie Tage oder Std, Knöpfe wie «Auf der Karte zeigen» oder «Spielplan und Resultate», Hinweise wie «Die Kontaktangaben folgen.»), lässt sich im Bearbeitungsfeld unter dem Aufklapper «Weitere Texte im Baustein» ändern. Der Standardtext steht grau als Platzhalter; leer gelassen gilt er.</li>
                 <li>Im Bearbeitungsfeld steht alles untereinander. Am PC rückt die Seite nach links, damit der bearbeitete Baustein sichtbar bleibt. Die Reiter der Webseite erscheinen erst ab Laptopbreite in einer Leiste, darunter im Menü.</li>
             </ul>
         </section>

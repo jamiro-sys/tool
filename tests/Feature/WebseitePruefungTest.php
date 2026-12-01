@@ -171,4 +171,29 @@ class WebseitePruefungTest extends OkTestCase
         $this->assertStringContainsString('Bis '.$grenzen['anzahl'].' Bilder pro Mal', $html);
         $this->assertNotNull($g);
     }
+
+    public function test_feste_texte_der_bausteine_lassen_sich_aendern(): void
+    {
+        $c = $this->block('infos', 'countdown');
+        $this->speichern($c, ['titel' => 'Bald', 'ziel' => 'datum', 'datum' => now()->addDays(10)->toDateString(), 'unterzeile_art' => 'eigen', 'unterzeile' => 'Hallencup Altnau QQ',
+            'texte' => ['tage' => 'Tg', 'stunden' => '', 'minuten' => 'Minuten', 'sekunden' => 'Sekunden', 'fremd' => 'x']])->assertSessionHasNoErrors();
+        $this->assertSame(['tage' => 'Tg', 'minuten' => 'Minuten', 'sekunden' => 'Sekunden'], $c->fresh()->wert('texte'));
+        auth()->logout();
+        $this->get('/infos')->assertSee('Hallencup Altnau QQ')->assertSee('Tg')->assertSee('Minuten')->assertSee('Std');
+        // Abgelaufen: eigener Text statt nichts
+        $this->speichern($c, ['titel' => 'Bald', 'ziel' => 'datum', 'datum' => now()->subDay()->toDateString(), 'unterzeile_art' => 'keine', 'texte' => ['vorbei' => 'Danke fürs Mitmachen QQ']]);
+        auth()->logout();
+        $this->get('/infos')->assertSee('Danke fürs Mitmachen QQ')->assertDontSee('Hallencup Altnau QQ');
+
+        $s = $this->block('infos', 'sponsoren');
+        $this->speichern($s, ['anzeige' => 'gross', 'texte' => ['leer' => 'Sponsoren gesucht QQ']])->assertSessionHasNoErrors();
+        $k = $this->block('infos', 'kontakt');
+        $this->speichern($k, ['texte' => ['leer' => 'Kontakt bald QQ']]);
+        $t = $this->block('infos', 'turniere');
+        $this->speichern($t, ['anzeige' => 'kommende', 'texte' => ['leer' => 'Termine folgen QQ']]);
+        $html = $this->actingAs($this->admin())->get('/infos?gestalten=1')->assertSee('Weitere Texte im Baustein')->assertSee('placeholder="Webseite besuchen"', false)->getContent();
+        $this->assertStringContainsString('name="daten[texte][spielplan]"', $html);
+        auth()->logout();
+        $this->get('/infos')->assertSee('Sponsoren gesucht QQ')->assertSee('Kontakt bald QQ')->assertSee('Termine folgen QQ');
+    }
 }

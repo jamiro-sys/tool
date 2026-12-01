@@ -45,6 +45,50 @@ class Bausteine
 
     public const BREITEN = ['voll' => 'Ganze Zeile', 'halb' => 'Halbe Zeile (am PC)'];
 
+    /**
+     * Feste Texte, die ein Baustein von sich aus zeigt (Beschriftungen, Knopftexte, Hinweise).
+     * Typ => [Schluessel => [Feldname im Editor, Standardtext]]. Leer gelassen gilt der Standardtext.
+     */
+    public const TEXTE = [
+        'countdown' => [
+            'tage' => ['Beschriftung Tage', 'Tage'], 'stunden' => ['Beschriftung Stunden', 'Std'],
+            'minuten' => ['Beschriftung Minuten', 'Min'], 'sekunden' => ['Beschriftung Sekunden', 'Sek'],
+            'vorbei' => ['Text, wenn der Countdown abgelaufen ist', ''],
+        ],
+        'turniere' => [
+            'band' => ['Text im roten Band', 'Nächstes Turnier:'],
+            'spielplan' => ['Knopf auf der Turnierkarte', 'Spielplan und Resultate'],
+            'leer' => ['Hinweis ohne kommende Turniere', 'Die nächsten Turnierdaten folgen. Schau bald wieder vorbei.'],
+            'leer_alle' => ['Hinweis ganz ohne Turniere', 'Der Spielplan folgt, sobald die Turniere ausgeschrieben sind.'],
+            'resultate_titel' => ['Titel über den Resultaten', 'Resultate früherer Turniere'],
+            'resultate_knopf' => ['Knopf bei den Resultaten', 'Resultate'],
+        ],
+        'karte' => [
+            'halle' => ['Überzeile bei den Hallen', 'Halle'],
+            'knopf' => ['Knopf zur Karte', 'Auf der Karte zeigen'],
+        ],
+        'sponsoren' => [
+            'haupt' => ['Überzeile Hauptsponsor', 'Hauptsponsor'],
+            'besuchen' => ['Knopf zur Webseite des Sponsors', 'Webseite besuchen'],
+            'weitere' => ['Titel über den weiteren Sponsoren', 'Weitere Sponsoren'],
+            'leer' => ['Hinweis ohne Sponsoren', 'Die Sponsoren werden bald vorgestellt.'],
+        ],
+        'kontakt' => [
+            'leer' => ['Hinweis ohne Kontaktangaben', 'Die Kontaktangaben folgen.'],
+        ],
+        'video' => [
+            'abspielen' => ['Text auf dem Video', 'Video abspielen'],
+        ],
+    ];
+
+    /** Fester Text eines Bausteins: eigener Text oder der Standard. */
+    public static function text(WebseiteBlock $b, string $schluessel): string
+    {
+        $eigen = trim((string) $b->wert('texte.'.$schluessel));
+
+        return $eigen !== '' ? $eigen : (string) (self::TEXTE[$b->typ][$schluessel][1] ?? '');
+    }
+
     /** Adressen dieser Webseite fuer die Linkauswahl im Editor: Pfad => Name. */
     public static function seitenLinks(): array
     {
@@ -73,7 +117,7 @@ class Bausteine
             'tabelle' => ['titel' => '', 'inhalt' => '', 'kopfzeile' => true],
             'karte' => ['titel' => '', 'quelle' => 'adresse', 'name' => '', 'adresse' => '', 'lat' => '', 'lon' => ''],
             'turniere' => ['titel' => 'Turniere', 'anzeige' => 'kommende', 'band' => false],
-            'countdown' => ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes', 'datum' => '', 'zeit' => ''],
+            'countdown' => ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes', 'datum' => '', 'zeit' => '', 'unterzeile_art' => 'auto', 'unterzeile' => ''],
             'sponsoren' => ['titel' => '', 'anzeige' => 'band'],
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
             'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
@@ -92,7 +136,7 @@ class Bausteine
     /** Pruefregeln fuer die Felder eines Typs (Formularfelder heissen daten[...]). */
     public static function regeln(string $typ): array
     {
-        $titel = ['daten.titel' => ['nullable', 'string', 'max:120']];
+        $titel = ['daten.titel' => ['nullable', 'string', 'max:120'], 'daten.texte' => ['nullable', 'array'], 'daten.texte.*' => ['nullable', 'string', 'max:200']];
         $bild = ['bild' => WebseiteBild::REGELN, 'bild_entfernen' => ['nullable', 'boolean']];
 
         return match ($typ) {
@@ -118,7 +162,8 @@ class Bausteine
             'karte' => $titel + ['daten.quelle' => ['required', Rule::in(['turniere', 'adresse'])], 'daten.name' => ['nullable', 'string', 'max:120'], 'daten.adresse' => ['nullable', 'string', 'max:300'],
                 'daten.lat' => ['nullable', 'numeric', 'between:-90,90'], 'daten.lon' => ['nullable', 'numeric', 'between:-180,180']],
             'turniere' => $titel + ['daten.anzeige' => ['required', Rule::in(['kommende', 'beide', 'resultate'])], 'daten.band' => ['nullable', 'boolean']],
-            'countdown' => $titel + ['daten.ziel' => ['required', Rule::in(['naechstes', 'datum'])], 'daten.datum' => ['nullable', 'date', 'required_if:daten.ziel,datum'], 'daten.zeit' => ['nullable', 'date_format:H:i']],
+            'countdown' => $titel + ['daten.ziel' => ['required', Rule::in(['naechstes', 'datum'])], 'daten.datum' => ['nullable', 'date', 'required_if:daten.ziel,datum'], 'daten.zeit' => ['nullable', 'date_format:H:i'],
+                'daten.unterzeile_art' => ['nullable', Rule::in(['auto', 'eigen', 'keine'])], 'daten.unterzeile' => ['nullable', 'string', 'max:200']],
             'sponsoren' => $titel + ['daten.anzeige' => ['required', Rule::in(['gross', 'band'])]],
             'kontakt' => $titel + ['daten.text' => ['nullable', 'string', 'max:5000'], 'daten.email' => ['nullable', 'email', 'max:150'], 'daten.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/']],
             'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:5000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
@@ -186,7 +231,7 @@ class Bausteine
         $text = fn ($k) => trim((string) ($neu[$k] ?? ''));
         $bool = fn ($k) => filter_var($neu[$k] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'link', 'datum', 'zeit'] as $k) {
+        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'link', 'datum', 'zeit', 'unterzeile'] as $k) {
             if (array_key_exists($k, $d)) {
                 $d[$k] = $text($k);
             }
@@ -196,7 +241,7 @@ class Bausteine
                 $d[$k] = $bool($k);
             }
         }
-        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel'] as $k) {
+        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art'] as $k) {
             if (array_key_exists($k, $d) && isset($neu[$k])) {
                 $d[$k] = (string) $neu[$k];
             }
@@ -205,6 +250,13 @@ class Bausteine
             if (array_key_exists($k, $d)) {
                 $d[$k] = $text($k) === '' ? '' : (string) round((float) $text($k), 6);
             }
+        }
+
+        if (isset(self::TEXTE[$block->typ]) && array_key_exists('texte', $neu)) {
+            $eingegeben = (array) $neu['texte'];
+            $d['texte'] = collect(self::TEXTE[$block->typ])->keys()
+                ->mapWithKeys(fn ($k) => [$k => trim((string) ($eingegeben[$k] ?? ''))])
+                ->filter(fn ($v) => $v !== '')->all();
         }
 
         switch ($block->typ) {
