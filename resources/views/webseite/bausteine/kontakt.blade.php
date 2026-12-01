@@ -1,7 +1,7 @@
 {{-- Kontaktbox: Text, E-Mail und Telefon --}}
 @php $text = trim((string) $b->wert('text')); $email = trim((string) $b->wert('email')); $tel = trim((string) $b->wert('telefon')); $titel = trim((string) $b->wert('titel')); @endphp
 @if ($text === '' && $email === '' && $tel === '')
-    <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">Die Kontaktangaben folgen.</p>
+    <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">{{ \App\Support\Bausteine::text($b, 'leer') }}</p>
 @else
     <div class="karte-hell max-w-2xl border-l-4 border-rot bg-white p-5 sm:p-6" data-kontakt>
         @if ($titel !== '')<h2 class="titel mb-3 text-xl">{{ $titel }}</h2>@endif

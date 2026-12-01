@@ -1,7 +1,7 @@
 {{-- Karte: Hallen der kommenden Turniere oder eine Adresse, mit Karte von OpenStreetMap, wenn Koordinaten da sind --}}
 @php
     if ($b->wert('quelle') === 'turniere') {
-        $orte = \App\Support\Bausteine::kommende()->pluck('halle')->filter()->unique('id')->map(fn ($h) => ['label' => 'Halle', 'name' => $h->name, 'adresse' => trim($h->adresse.(($h->ort && ! str_contains((string) $h->adresse, $h->ort)) ? "\n".$h->ort : '')), 'lat' => null, 'lon' => null])->values();
+        $orte = \App\Support\Bausteine::kommende()->pluck('halle')->filter()->unique('id')->map(fn ($h) => ['label' => \App\Support\Bausteine::text($b, 'halle'), 'name' => $h->name, 'adresse' => trim($h->adresse.(($h->ort && ! str_contains((string) $h->adresse, $h->ort)) ? "\n".$h->ort : '')), 'lat' => null, 'lon' => null])->values();
     } else {
         $orte = collect([['label' => trim((string) $b->wert('titel')) ?: 'Adresse', 'name' => trim((string) $b->wert('name')), 'adresse' => trim((string) $b->wert('adresse')),
             'lat' => is_numeric($b->wert('lat')) ? (float) $b->wert('lat') : null, 'lon' => is_numeric($b->wert('lon')) ? (float) $b->wert('lon') : null]])
@@ -23,7 +23,7 @@
                     @php $karte = $o['lat'] !== null && $o['lon'] !== null
                         ? 'https://www.openstreetmap.org/?mlat='.$o['lat'].'&mlon='.$o['lon'].'#map=17/'.$o['lat'].'/'.$o['lon']
                         : 'https://www.google.com/maps/search/?api=1&query='.urlencode(trim($o['name'].' '.str_replace("\n", ' ', $o['adresse']))); @endphp
-                    @if ($o['adresse'] || $o['lat'] !== null)<a href="{{ $karte }}" target="_blank" rel="noopener" class="knopf-rahmen mt-4">Auf der Karte zeigen</a>@endif
+                    @if ($o['adresse'] || $o['lat'] !== null)<a href="{{ $karte }}" target="_blank" rel="noopener" class="knopf-rahmen mt-4">{{ \App\Support\Bausteine::text($b, 'knopf') }}</a>@endif
                 </div>
             </div>
         @endforeach
