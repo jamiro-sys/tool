@@ -1,0 +1,129 @@
+{{--
+    Gestalten wie bei Wix und Jimdo: die Seite sieht aus wie fuer Besucher. Baustein anklicken oeffnet rechts
+    das Bearbeitungsfeld, "Hier einfuegen" setzt einen neuen Baustein darunter, unten eine Leiste mit Seitenwahl,
+    Handy-Ansicht und Fertig. Nur fuer Admins (?gestalten=1).
+--}}
+@php
+    $seiten = \App\Support\Webseite::seiten();
+    $offen = (int) (request('offen') ?: old('_block'));
+    $einstellungen = str_starts_with($schluessel, 'seite-') ? route('admin.webseite.seite.bearbeiten', substr($schluessel, 6)) : route('admin.webseite.editor', $schluessel);
+@endphp
+<script>
+    document.addEventListener('alpine:init', () => {
+        Alpine.store('gestalten', {
+            offen: @js($offen ?: null), auswahl: false, nach: null, handy: false,
+            oeffnen(id) { this.auswahl = false; this.offen = id; document.documentElement.classList.add('gestalten-offen'); },
+            schliessen() { this.offen = null; this.auswahl = false; document.documentElement.classList.remove('gestalten-offen'); },
+            auswaehlen(nach) { this.offen = null; this.nach = nach; this.auswahl = true; document.documentElement.classList.add('gestalten-offen'); },
+        });
+    });
+    // Klick auf einen Baustein oeffnet ihn zum Bearbeiten, statt Links zu folgen
+    document.addEventListener('click', (e) => {
+        const block = e.target.closest('[data-gestalten]');
+        if (!block || e.target.closest('[data-gestalten-ui]')) return;
+        e.preventDefault(); e.stopPropagation();
+        window.Alpine?.store('gestalten').oeffnen(Number(block.dataset.gestalten));
+    }, true);
+</script>
+
+{{-- Ende der Seite: neuen Baustein hinzufuegen --}}
+<div class="mx-auto max-w-6xl px-[6%] pb-28 pt-6 md:px-[4%]" x-data data-gestalten-ui>
+    <button type="button" class="flex w-full items-center justify-center gap-2 border-2 border-dashed border-rot/50 bg-white px-4 py-6 text-sm font-bold uppercase tracking-label text-rot hover:border-rot hover:bg-rot/5" x-on:click="$store.gestalten.auswaehlen(null)" data-baustein-hinzufuegen>
+        <x-icon name="plus" class="h-5 w-5" /> Baustein hinzufügen</button>
+    @if ($bloecke->isEmpty())
+        <p class="mt-3 text-center text-sm text-beton">Diese Seite ist noch leer. Wähle oben einen Baustein, z. B. einen Seitentitel und einen Text.</p>
+    @endif
+</div>
+
+{{-- Leiste unten: Seite wechseln, Handy-Ansicht, Einstellungen, Fertig --}}
+<div class="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-nacht text-white" x-data data-gestalten-ui data-gestalten-leiste>
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 py-2 sm:px-[4%]">
+        <span class="hidden items-center gap-2 text-[11px] font-bold uppercase tracking-label text-white/70 md:flex"><x-icon name="stift" class="h-4 w-4" /> Gestalten</span>
+        <label class="sr-only" for="gestalten-seite">Seite</label>
+        <select id="gestalten-seite" class="min-h-[40px] min-w-0 max-w-[12rem] flex-1 border border-white/30 bg-nacht px-2 text-sm text-white sm:max-w-none" onchange="location.href = this.value">
+            @foreach ($seiten as $s)
+                <option value="{{ $s['url'] }}?gestalten=1" @selected($s['schluessel'] === $schluessel)>{{ $s['name'] }}{{ $s['sichtbar'] ? '' : ' (versteckt)' }}</option>
+            @endforeach
+        </select>
+        <button type="button" class="hidden min-h-[40px] items-center gap-1 border border-white/30 px-3 sm:flex text-xs font-bold uppercase tracking-label hover:bg-white/10" x-on:click="$store.gestalten.handy = true" data-handy-ansicht>
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20"/><path d="M11 18h2"/></svg> Handy</button>
+        <a href="{{ $einstellungen }}" class="flex min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white"><x-icon name="einstellungen" class="h-4 w-4" /> <span class="hidden sm:inline">Seite und Liste</span></a>
+        <a href="{{ url()->current() }}" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white sm:flex"><x-icon name="auge" class="h-4 w-4" /> Ansehen</a>
+        <a href="{{ route('admin.webseite') }}" class="ml-auto flex min-h-[40px] items-center bg-rot px-4 text-xs font-bold uppercase tracking-label hover:bg-rot-dunkel">Fertig</a>
+    </div>
+</div>
+
+{{-- Meldung nach dem Speichern --}}
+@if (session('erfolg'))
+    <div class="fixed bottom-28 left-1/2 z-40 sm:bottom-20 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-rot bg-white px-4 py-3 text-sm shadow-none" x-data="{ da: true }" x-show="da" x-init="setTimeout(() => da = false, 4000)" data-gestalten-ui role="status">{{ session('erfolg') }}</div>
+@endif
+
+{{-- Bearbeitungsfeld rechts, je Baustein --}}
+<div x-data data-gestalten-ui>
+    <div x-show="$store.gestalten.offen || $store.gestalten.auswahl" x-cloak class="fixed inset-0 z-40 bg-nacht/30 lg:hidden" x-on:click="$store.gestalten.schliessen()"></div>
+    @foreach ($bloecke as $b)
+        @php $alt = (int) old('_block') === $b->id; @endphp
+        <aside x-show="$store.gestalten.offen === {{ $b->id }}" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="{{ \App\Support\Bausteine::name($b->typ) }} bearbeiten" x-on:keydown.escape.window="$store.gestalten.schliessen()">
+            <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-nacht/10 bg-white px-4 py-3">
+                <h2 class="titel text-sm">{{ \App\Support\Bausteine::name($b->typ) }}</h2>
+                <button type="button" class="knopf-leise knopf-klein" x-on:click="$store.gestalten.schliessen()" aria-label="Schliessen"><x-icon name="x" class="h-4 w-4" /></button>
+            </div>
+            <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" class="p-4" data-baustein-formular="{{ $b->typ }}">@csrf
+                <input type="hidden" name="_block" value="{{ $b->id }}"><input type="hidden" name="gestalten" value="1">
+                @if ($alt && $errors->any())
+                    <p class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs">Bitte prüfen: {{ $errors->first() }}</p>
+                @endif
+                <div class="grid gap-4">@include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt, 'dateien' => $dateien])</div>
+                <div class="mt-4 grid gap-4 border-t border-nacht/10 pt-4">
+                    <div><label class="feld-label" for="g{{ $b->id }}_hg">Hintergrund</label>
+                        <select id="g{{ $b->id }}_hg" name="hintergrund" class="feld">@foreach (\App\Support\Bausteine::HINTERGRUENDE as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('hintergrund') : $b->hintergrund) === $k)>{{ $t }}</option>@endforeach</select></div>
+                    @unless (in_array($b->typ, ['hero'], true) || ($b->typ === 'bild' && $b->wert('breite') === 'voll'))
+                        <div><label class="feld-label" for="g{{ $b->id }}_br">Breite</label>
+                            <select id="g{{ $b->id }}_br" name="breite" class="feld">@foreach (\App\Support\Bausteine::BREITEN as $k => $t)<option value="{{ $k }}" @selected(($alt ? old('breite') : $b->breite) === $k)>{{ $t }}</option>@endforeach</select>
+                            <p class="mt-1 text-xs text-beton">Zwei halbe Bausteine nacheinander stehen am PC nebeneinander.</p></div>
+                    @endunless
+                </div>
+                <div class="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-nacht/10 bg-white px-4 py-3">
+                    <button class="knopf-rot flex-1">Speichern</button>
+                    <button type="button" class="knopf-leise" x-on:click="$store.gestalten.schliessen()">Abbrechen</button>
+                </div>
+            </form>
+        </aside>
+    @endforeach
+
+    {{-- Auswahl der Bausteine --}}
+    <aside x-show="$store.gestalten.auswahl" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="Baustein hinzufügen" x-on:keydown.escape.window="$store.gestalten.schliessen()">
+        <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-nacht/10 bg-white px-4 py-3">
+            <h2 class="titel text-sm">Baustein hinzufügen</h2>
+            <button type="button" class="knopf-leise knopf-klein" x-on:click="$store.gestalten.schliessen()" aria-label="Schliessen"><x-icon name="x" class="h-4 w-4" /></button>
+        </div>
+        <form method="POST" action="{{ route('admin.webseite.block.neu') }}" class="grid gap-px bg-nacht/10" data-auswahl>@csrf
+            <input type="hidden" name="seite" value="{{ $schluessel }}"><input type="hidden" name="gestalten" value="1">
+            <input type="hidden" name="nach" :value="$store.gestalten.nach ?? ''">
+            @foreach (\App\Support\Bausteine::TYPEN as $typ => [$typName, $beschreibung, $symbol])
+                <button name="typ" value="{{ $typ }}" class="flex items-start gap-3 bg-white px-4 py-3 text-left hover:bg-kreide">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center bg-nacht text-white">@include('admin.bausteine._symbol', ['name' => $symbol])</span>
+                    <span><span class="block text-sm font-bold">{{ $typName }}</span><span class="block text-xs text-beton">{{ $beschreibung }}</span></span>
+                </button>
+            @endforeach
+        </form>
+    </aside>
+
+    {{-- Handy-Ansicht: dieselbe Seite in Handybreite --}}
+    <div x-show="$store.gestalten.handy" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-nacht/80 p-4" x-on:click.self="$store.gestalten.handy = false" x-on:keydown.escape.window="$store.gestalten.handy = false" role="dialog" aria-label="Handy-Ansicht">
+        <div class="flex h-full max-h-[860px] flex-col items-center gap-3">
+            <div class="h-full w-[390px] max-w-full overflow-hidden border-[10px] border-nacht bg-white">
+                <template x-if="$store.gestalten.handy"><iframe src="{{ url()->current() }}" title="Handy-Ansicht" class="h-full w-full"></iframe></template>
+            </div>
+            <button type="button" class="knopf-rot knopf-klein" x-on:click="$store.gestalten.handy = false">Schliessen</button>
+        </div>
+    </div>
+</div>
+
+{{-- Vorschlaege fuer Link-Felder: alle Seiten dieser Webseite --}}
+<datalist id="webseite-links">
+    @foreach (\App\Support\Bausteine::seitenLinks() as $pfad => $name)
+        <option value="{{ $pfad }}">{{ $name }}</option>
+    @endforeach
+</datalist>
+<style>body { padding-bottom: 4rem; }</style>

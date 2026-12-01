@@ -62,14 +62,19 @@ class WebseiteController extends Controller
     protected function zeigen(string $schluessel, ?WebseiteSeite $seite = null)
     {
         $admin = (bool) auth()->user()?->can('admin');
+        // Gestalten wie bei Wix/Jimdo: Admins bearbeiten direkt auf der Seite (?gestalten=1)
+        $gestalten = $admin && request()->boolean('gestalten');
+        $bloecke = WebseiteBlock::vonSeite($schluessel);
 
         return view('webseite.seite', [
             'schluessel' => $schluessel,
             'name' => $seite?->titel ?? Webseite::seitenName($schluessel),
-            'bloecke' => WebseiteBlock::vonSeite($schluessel)->where('sichtbar', true)->get(),
+            'bloecke' => $gestalten ? $bloecke->get() : $bloecke->where('sichtbar', true)->get(),
             'meta' => Webseite::meta($schluessel),
             'versteckt' => $seite && ! $seite->sichtbar,
             'admin' => $admin,
+            'gestalten' => $gestalten,
+            'dateien' => $gestalten ? Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderBy('titel')->get() : collect(),
         ]);
     }
 

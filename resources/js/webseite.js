@@ -1,6 +1,7 @@
 /* Oeffentliche Turnierwebseite: Alpine fuer Handy-Menue, Bildergalerie und Countdown, kein Service Worker */
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
+import { textWerkzeug } from './textwerkzeug';
 
 /* Grossansicht der Galerie: Pfeiltasten, Esc, Wischen */
 Alpine.data('galerie', (bilder) => ({
@@ -67,5 +68,7 @@ Alpine.data('countdown', (ziel) => ({
 }));
 
 Alpine.plugin(collapse);
+// Nur im Gestalten-Modus fuer Admins gebraucht
+Alpine.data('textWerkzeug', textWerkzeug);
 window.Alpine = Alpine;
 Alpine.start();

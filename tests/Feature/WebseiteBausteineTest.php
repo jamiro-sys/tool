@@ -209,6 +209,42 @@ class WebseiteBausteineTest extends OkTestCase
             ->assertSee('data-werkzeuge', false)->assertSee('<datalist id="webseite-links">', false)->assertSee('value="/links-qq"', false)->assertSee('value="/spielplan"', false);
     }
 
+    public function test_gestalten_direkt_auf_der_seite(): void
+    {
+        $admin = $this->admin();
+        // Besucher und Mitglieder sehen nie den Gestalten-Modus
+        $this->get('/infos?gestalten=1')->assertOk()->assertDontSee('data-gestalten-leiste', false);
+        $this->actingAs($this->person('mitglied'))->get('/infos?gestalten=1')->assertOk()->assertDontSee('data-gestalten-leiste', false);
+        auth()->logout();
+
+        // Admin: Leiste, Seitenwahl, Hinzufuegen, Bearbeitungsfeld je Baustein, auch versteckte und leere Bausteine
+        $text = $this->neu('infos', 'text');
+        $this->speichern($text, ['text' => 'Sichtbar QQ']);
+        $leer = $this->neu('infos', 'links');
+        $weg = $this->neu('infos', 'text');
+        $this->speichern($weg, ['text' => 'Versteckt QQ']);
+        $this->actingAs($admin)->post(route('admin.webseite.block.sichtbar', $weg), ['gestalten' => 1]);
+        $html = $this->actingAs($admin)->get('/infos?gestalten=1')->assertOk()
+            ->assertSee('data-gestalten-leiste', false)->assertSee('data-baustein-hinzufuegen', false)->assertSee('data-handy-ansicht', false)
+            ->assertSee('Sichtbar QQ')->assertSee('Versteckt QQ')->assertSee('Links: noch leer')
+            ->assertSee('data-gestalten="'.$text->id.'"', false)->assertSee('data-baustein-formular="text"', false)->assertSee('<datalist id="webseite-links">', false)->getContent();
+        $this->assertMatchesRegularExpression('/data-gestalten="'.$weg->id.'"\s+data-versteckt/', $html);
+        // Ohne ?gestalten nur ein Knopf zum Gestalten, versteckte Bausteine bleiben weg
+        $this->actingAs($admin)->get('/infos')->assertSee('Diese Seite gestalten')->assertDontSee('Versteckt QQ')->assertDontSee('data-gestalten-leiste', false);
+
+        // Aus dem Gestalten-Modus geht es nach jeder Aktion zurueck auf die Seite
+        $this->actingAs($admin)->post(route('admin.webseite.block.neu'), ['seite' => 'infos', 'typ' => 'bild', 'nach' => $text->id, 'gestalten' => 1])
+            ->assertRedirectContains('/infos?gestalten=1&offen=');
+        $this->speichern($text, ['text' => 'Neu QQ'], ['gestalten' => 1])->assertRedirectContains('/infos?gestalten=1#baustein-'.$text->id);
+        $this->actingAs($admin)->post(route('admin.webseite.block.verschieben', $text), ['richtung' => 'runter', 'gestalten' => 1])->assertRedirectContains('/infos?gestalten=1');
+        $this->actingAs($admin)->delete(route('admin.webseite.block.loeschen', $leer), ['gestalten' => 1])->assertRedirect(url('/infos').'?gestalten=1');
+        // Ohne gestalten wie bisher in die Liste
+        $this->speichern($text, ['text' => 'Neu QQ'])->assertRedirectContains(route('admin.webseite.editor', 'infos'));
+
+        // Admin-Uebersicht fuehrt zum Gestalten
+        $this->actingAs($admin)->get(route('admin.webseite'))->assertSee('Webseite gestalten')->assertSee(url('/infos').'?gestalten=1', false);
+    }
+
     public function test_hintergrund_nur_aus_palette(): void
     {
         $b = $this->neu('start', 'text');

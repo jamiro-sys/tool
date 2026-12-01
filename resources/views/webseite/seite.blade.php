@@ -6,8 +6,12 @@
     @php
         $ersterTitel = $bloecke->firstWhere('typ', 'titel')?->id;
         // Erst alle Bausteine aufbauen, leere fallen weg
-        $teile = $bloecke->map(function ($b) use ($name, $ersterTitel) {
+        $teile = $bloecke->map(function ($b) use ($name, $ersterTitel, $gestalten) {
             $html = trim(view('webseite.bausteine.'.$b->typ, ['b' => $b, 'name' => $name, 'erster' => $b->id === $ersterTitel])->render());
+            // Beim Gestalten auch leere Bausteine zeigen, damit man sie anklicken und ausfuellen kann
+            if ($gestalten && $html === '') {
+                $html = '<div class="border-2 border-dashed border-nacht/20 bg-white px-5 py-6 text-center text-sm text-beton">'.e(\App\Support\Bausteine::name($b->typ)).': noch leer. Zum Ausfüllen anklicken.</div>';
+            }
 
             return ['b' => $b, 'html' => $html, 'voll' => $b->typ === 'hero' || ($b->typ === 'bild' && $b->wert('breite') === 'voll')];
         })->filter(fn ($t) => $t['html'] !== '')->values();
@@ -31,7 +35,11 @@
 
     @foreach ($abschnitte as $abschnitt)
         @if ($abschnitt['voll'])
-            <div id="baustein-{{ $abschnitt['teile'][0]['b']->id }}" data-baustein="{{ $abschnitt['teile'][0]['b']->typ }}">{!! $abschnitt['teile'][0]['html'] !!}</div>
+            @php $b = $abschnitt['teile'][0]['b']; @endphp
+            <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" @if ($gestalten) @include('webseite._gestalten_attr') @endif>
+                {!! $abschnitt['teile'][0]['html'] !!}
+                @if ($gestalten) @include('webseite._gestalten_leiste') @include('webseite._gestalten_einfuegen', ['vor' => $b]) @endif
+            </div>
         @else
             <div class="mx-auto grid max-w-6xl gap-6 px-[6%] py-8 md:grid-cols-2 md:px-[4%]">
                 @foreach ($abschnitt['teile'] as $t)
@@ -39,21 +47,23 @@
                         $b = $t['b'];
                         $akzent = in_array($b->typ, ['text'], true) && $b->wert('akzent') ? 'border-l-4 '.($b->hintergrund === 'rot' ? 'border-gelb' : 'border-rot').($b->hintergrund === 'kreide' ? ' pl-5' : '') : '';
                     @endphp
-                    <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" class="{{ $b->breite === 'halb' ? '' : 'md:col-span-2' }} {{ \App\Support\Bausteine::flaeche($b->hintergrund) }} {{ $akzent }}">{!! $t['html'] !!}</div>
+                    <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" class="{{ $b->breite === 'halb' ? '' : 'md:col-span-2' }} {{ \App\Support\Bausteine::flaeche($b->hintergrund) }} {{ $akzent }}" @if ($gestalten) @include('webseite._gestalten_attr') @endif>{!! $t['html'] !!}@if ($gestalten)@include('webseite._gestalten_leiste')@include('webseite._gestalten_einfuegen', ['vor' => $b])@endif</div>
                 @endforeach
             </div>
         @endif
     @endforeach
 
-    @if (! $mitInhalt)
+    @if (! $mitInhalt && ! $gestalten)
         <div class="mx-auto max-w-6xl px-[6%] md:px-[4%]">
             <p class="border-l-4 border-gelb bg-white px-5 py-4 text-sm">Die Infos folgen.</p>
         </div>
     @endif
 
-    @if ($admin)
+    @if ($gestalten)
+        @include('webseite._gestalten')
+    @elseif ($admin)
         <div class="mx-auto mt-8 max-w-6xl px-[6%] md:px-[4%]">
-            <a href="{{ str_starts_with($schluessel, 'seite-') ? route('admin.webseite.seite.bearbeiten', substr($schluessel, 6)) : route('admin.webseite.editor', $schluessel) }}" class="knopf-rahmen knopf-klein" data-bearbeiten>Diese Seite bearbeiten</a>
+            <a href="{{ url()->current() }}?gestalten=1" class="knopf-rot knopf-klein" data-bearbeiten><x-icon name="stift" class="h-4 w-4" /> Diese Seite gestalten</a>
         </div>
     @endif
 </x-webseite>

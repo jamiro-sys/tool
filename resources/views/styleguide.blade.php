@@ -195,6 +195,8 @@
                 <li>Texte: Zwischentitel in der Titelschrift, Aufzählungen mit rotem Quadrat, Links rot unterstrichen, Knopf-Links als roter Knopf. Fliesstext nie fett.</li>
                 <li>Datum: zwei Tage «Sa/So, 5./6. Dezember 2026», drei und mehr Tage «Fr bis So, 4. bis 6. Dezember 2026».</li>
                 <li>Favicon: das Vereinslogo (Kreis) auf Rot, als favicon.ico, PNG 16 und 32 px und Apple-Symbol 180 px (/apple-touch-icon.png). Bei einem neuen Logo die Versionsnummer ?v= in den Links erhöhen, damit Safari neu lädt.</li>
+                <li>Gestalten (wie bei Wix und Jimdo): Admins öffnen jede Seite mit «Gestalten» so, wie Besucher sie sehen. Überfahrener Baustein mit rot gestricheltem Rahmen und nachtblauer Werkzeugleiste oben rechts (Bearbeiten in Rot, Pfeile, Kopieren, Verstecken, Löschen); am unteren Rand der rote Knopf «Hier einfügen». Klick auf den Baustein öffnet rechts das weisse Bearbeitungsfeld. Unten eine nachtblaue Leiste mit Seitenwahl, Handy-Ansicht, «Seite und Liste», «Ansehen» und rotem «Fertig». Versteckte Bausteine erscheinen blass, leere als gestrichelter Kasten «noch leer». Am Handy stehen Werkzeuge und «Hier einfügen» unter dem Baustein.</li>
+                <li>Links: In allen formatierten Texten eine Werkzeugleiste «Link», «Knopf», «Zwischentitel», «Aufzählung». Link-Felder schlagen alle Seiten der Webseite vor. Baustein «Links» als weisse Liste mit rotem Pfeil (schräg für fremde Seiten, gerade für eigene). Bilder können einen Link haben.</li>
             </ul>
         </section>
 
