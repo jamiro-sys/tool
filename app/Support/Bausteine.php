@@ -280,7 +280,7 @@ class Bausteine
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
             'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])],
-                'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
+                'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.bereich' => ['nullable', 'string', 'max:60'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
                 'daten.personen.*.text' => ['nullable', 'string', 'max:500'], 'daten.personen.*.email' => ['nullable', 'email', 'max:150'],
                 'daten.personen.*.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/'], 'daten.personen.*.bild' => ['nullable', 'string', 'max:200'],
                 'daten.personen.*.bild_entfernen' => ['nullable', 'boolean'], 'personen_bild' => ['nullable', 'array'], 'personen_bild.*' => array_slice(WebseiteBild::REGELN, 1)],
@@ -452,7 +452,7 @@ class Bausteine
                     if ($datei = $request->file('personen_bild.'.$i)) {
                         $bild = WebseiteBild::speichern($datei);
                     }
-                    $person = ['name' => trim((string) ($p['name'] ?? '')), 'rolle' => trim((string) ($p['rolle'] ?? '')), 'text' => trim((string) ($p['text'] ?? '')),
+                    $person = ['name' => trim((string) ($p['name'] ?? '')), 'bereich' => trim((string) ($p['bereich'] ?? '')), 'rolle' => trim((string) ($p['rolle'] ?? '')), 'text' => trim((string) ($p['text'] ?? '')),
                         'email' => trim((string) ($p['email'] ?? '')), 'telefon' => trim((string) ($p['telefon'] ?? '')), 'bild' => $bild];
                     if ($person['name'] !== '' || $person['rolle'] !== '' || $bild) {
                         $personen[] = $person;

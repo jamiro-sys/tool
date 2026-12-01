@@ -287,4 +287,30 @@ class WebseitePruefungTest extends OkTestCase
         auth()->logout();
         $this->get('/infos')->assertSee('--n: 8; --nh: 3', false)->assertSee('aspect-[4/5]', false);
     }
+
+    public function test_team_nach_bereichen_und_aus_dem_tool(): void
+    {
+        $r = \App\Models\Ressort::create(['name' => 'Festwirtschaft QQ', 'kuerzel' => 'FW', 'sortierung' => 10]);
+        $leiterin = $this->person('mitglied');
+        $r->mitglieder()->attach($leiterin->id, ['rolle' => 'leitung']);
+        $t = $this->block('infos', 'team');
+        $html = $this->actingAs($this->admin())->get('/infos?gestalten=1')->getContent();
+        // Vorschlag aus dem Tool: Name, Ressort, Ressortleitung, keine E-Mail
+        $this->assertStringContainsString('Festwirtschaft QQ', $html);
+        $this->assertStringContainsString('data-team-aus-tool', $html);
+        $this->assertStringContainsString('"name":"'.$leiterin->name.'","bereich":"Festwirtschaft QQ","rolle":"Ressortleitung"', str_replace('\\u0022', '"', $html));
+        $this->assertStringNotContainsString($leiterin->email, $html);
+
+        $this->speichern($t, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'hoch', 'personen' => [
+            ['name' => 'Anna QQ', 'bereich' => 'Leitung', 'rolle' => 'Präsidentin'],
+            ['name' => 'Ben QQ', 'bereich' => 'Festwirtschaft QQ', 'rolle' => 'Ressortleitung'],
+            ['name' => 'Cleo QQ', 'bereich' => 'Leitung', 'rolle' => 'Vize'],
+        ]])->assertSessionHasNoErrors();
+        auth()->logout();
+        $seite = $this->get('/infos')->getContent();
+        // Zwei Gruppen in der Reihenfolge der Liste, Cleo bei der Leitung
+        $this->assertSame(2, substr_count($seite, 'data-bereich'));
+        $this->assertTrue(strpos($seite, '>Leitung</h3>') < strpos($seite, 'Cleo QQ'));
+        $this->assertTrue(strpos($seite, 'Cleo QQ') < strpos($seite, '>Festwirtschaft QQ</h3>'));
+    }
 }

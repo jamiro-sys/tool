@@ -25,12 +25,18 @@
         @break
 
     @case('galerie')
+        <div class="contents" x-data="{ w: {anzeige: @js((string) ($alt ? old('daten.anzeige', $b->wert('anzeige')) : $b->wert('anzeige')))} }" x-on:change="const m = ($event.target.name || '').match(/^daten\[(\w+)\]$/); if (m && m[1] in w) w[m[1]] = $event.target.value">
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['raster' => 'Raster (gleich grosse Vorschaubilder)', 'mosaik' => 'Mosaik (ganze Bilder, hoch und quer gemischt)', 'karussell' => 'Karussell (ein grosses Bild, wischen)']])
-        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Raster und Mosaik. Beim Karussell: Vorschaubilder darunter.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Beim Karussell: Grösse der Vorschaubilder darunter.'])
+        <div class="contents" x-show="w.anzeige !== 'karussell'">
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Bilder pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        </div>
+        <div class="contents" x-show="w.anzeige === 'karussell'">
         @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['fuellen' => 'Fläche füllen (zugeschnitten)', 'ganz' => 'Ganzes Bild zeigen']])
         @include('admin.bausteine._haken', $p + ['k' => 'auto', 'label' => 'Karussell wechselt von selbst (alle 5 Sekunden)', 'klasse' => 'sm:col-span-2'])
+        </div>
+        </div>
         @php
             $altBilder = $alt ? (array) old('daten.bilder', []) : [];
             $galerie = collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null),
@@ -185,13 +191,17 @@
         @break
 
     @case('karte')
+        <div class="contents" x-data="{ w: {quelle: @js((string) ($alt ? old('daten.quelle', $b->wert('quelle')) : $b->wert('quelle')))} }" x-on:change="const m = ($event.target.name || '').match(/^daten\[(\w+)\]$/); if (m && m[1] in w) w[m[1]] = $event.target.value">
         @include('admin.bausteine._wahl', $p + ['k' => 'quelle', 'label' => 'Was zeigen?', 'optionen' => ['turniere' => 'Hallen der kommenden Turniere (automatisch)', 'adresse' => 'Eigene Adresse'], 'klasse' => 'sm:col-span-2'])
+        <div class="contents" x-show="w.quelle === 'adresse'">
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Überzeile', 'max' => 120, 'platzhalter' => 'z.B. Parkplatz'])
         @include('admin.bausteine._feld', $p + ['k' => 'name', 'label' => 'Name', 'max' => 120, 'platzhalter' => 'z.B. Turnhalle Altnau'])
         @include('admin.bausteine._feld', $p + ['k' => 'adresse', 'label' => 'Adresse', 'art' => 'textarea', 'zeilen' => 2, 'max' => 300, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'lat', 'label' => 'Breitengrad (freiwillig)', 'art' => 'number', 'platzhalter' => '47.6253'])
         @include('admin.bausteine._feld', $p + ['k' => 'lon', 'label' => 'Längengrad (freiwillig)', 'art' => 'number', 'platzhalter' => '9.2580'])
-        <p class="text-xs text-beton sm:col-span-2">Mit Breiten- und Längengrad erscheint eine Karte von OpenStreetMap. Die Zahlen findest du auf openstreetmap.org: Rechtsklick auf den Ort, «Adresse anzeigen». Gilt nur für «Eigene Adresse».</p>
+        <p class="text-xs text-beton sm:col-span-2">Mit Breiten- und Längengrad erscheint eine Karte von OpenStreetMap. Die Zahlen findest du auf openstreetmap.org: Rechtsklick auf den Ort, «Adresse anzeigen».</p>
+        </div>
+        </div>
         @break
 
     @case('turniere')
@@ -202,12 +212,18 @@
         @break
 
     @case('countdown')
+        <div class="contents" x-data="{ w: {ziel: @js((string) ($alt ? old('daten.ziel', $b->wert('ziel')) : $b->wert('ziel'))), unterzeile_art: @js((string) ($alt ? old('daten.unterzeile_art', $b->wert('unterzeile_art')) : $b->wert('unterzeile_art')))} }" x-on:change="const m = ($event.target.name || '').match(/^daten\[(\w+)\]$/); if (m && m[1] in w) w[m[1]] = $event.target.value">
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'ziel', 'label' => 'Zählt bis', 'optionen' => ['naechstes' => 'Zum nächsten Turnier', 'datum' => 'Zu einem eigenen Datum']])
-        @include('admin.bausteine._feld', $p + ['k' => 'datum', 'label' => 'Datum (nur eigenes Datum)', 'art' => 'date'])
+        <div class="contents" x-show="w.ziel === 'datum'">
+        @include('admin.bausteine._feld', $p + ['k' => 'datum', 'label' => 'Datum', 'art' => 'date'])
+        </div>
         @include('admin.bausteine._feld', $p + ['k' => 'zeit', 'label' => 'Uhrzeit (freiwillig)', 'art' => 'time', 'hilfe' => 'z.B. 09:00 für den Anpfiff.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'unterzeile_art', 'label' => 'Zeile unter dem Titel', 'optionen' => ['auto' => 'Turnier und Datum (automatisch)', 'eigen' => 'Eigener Text', 'keine' => 'Keine Zeile']])
-        @include('admin.bausteine._feld', $p + ['k' => 'unterzeile', 'label' => 'Eigener Text unter dem Titel', 'max' => 200, 'hilfe' => 'Gilt bei «Eigener Text». Turniername und Datum kommen aus den Turnieren, unter Webseite > Turniere.'])
+        <div class="contents" x-show="w.unterzeile_art === 'eigen'">
+        @include('admin.bausteine._feld', $p + ['k' => 'unterzeile', 'label' => 'Eigener Text unter dem Titel', 'max' => 200, 'hilfe' => 'Leer = keine Zeile.'])
+        </div>
+        </div>
         @break
 
     @case('sponsoren')
@@ -253,12 +269,28 @@
             $personen = collect($alt ? array_values((array) old('daten.personen', [])) : (array) $b->wert('personen', []))
                 ->map(function ($q, $i) use ($alteBilder) {
                     $bild = in_array($q['bild'] ?? null, $alteBilder, true) ? $q['bild'] : '';
-                    return ['k' => 'p'.$i, 'name' => (string) ($q['name'] ?? ''), 'rolle' => (string) ($q['rolle'] ?? ''), 'text' => (string) ($q['text'] ?? ''),
+                    return ['k' => 'p'.$i, 'name' => (string) ($q['name'] ?? ''), 'bereich' => (string) ($q['bereich'] ?? ''), 'rolle' => (string) ($q['rolle'] ?? ''), 'text' => (string) ($q['text'] ?? ''),
                         'email' => (string) ($q['email'] ?? ''), 'telefon' => (string) ($q['telefon'] ?? ''), 'bild' => $bild, 'url' => $bild ? \App\Support\WebseiteBild::url($bild) : '', 'weg' => false];
                 })->values()->all();
         @endphp
+        @php
+            // Vorschlaege aus dem OK-Tool: aktive Personen je Ressort, Leitung zuerst. Keine Kontaktdaten (Webseite ist oeffentlich).
+            $ausTool = \App\Models\Ressort::with(['mitglieder' => fn ($q) => $q->where('aktiv', true)])->orderBy('sortierung')->orderBy('name')->get()
+                ->flatMap(fn ($r) => $r->mitglieder->whereIn('pivot.rolle', ['leitung', 'mitglied'])->sortBy(fn ($u) => [$u->pivot->rolle === 'leitung' ? 0 : 1, $u->name])
+                    ->map(fn ($u) => ['name' => $u->name, 'bereich' => $r->name, 'rolle' => $u->pivot->rolle === 'leitung' ? 'Ressortleitung' : '']))->values();
+            $bereiche = \App\Models\Ressort::orderBy('sortierung')->orderBy('name')->pluck('name')->merge(collect($personen)->pluck('bereich'))->prepend('Leitung')->filter()->unique()->values();
+        @endphp
+        <datalist id="b{{ $b->id }}_bereiche">@foreach ($bereiche as $bereich)<option value="{{ $bereich }}"></option>@endforeach</datalist>
         <div class="sm:col-span-2" data-team-editor x-data="{ personen: {{ \Illuminate\Support\Js::from($personen) }}, z: {{ count($personen) }},
-                neu() { this.personen.push({ k: 'n' + (this.z++), name: '', rolle: '', text: '', email: '', telefon: '', bild: '', url: '', weg: false }) },
+                ausTool: {{ \Illuminate\Support\Js::from($ausTool) }}, meldung: '',
+                neu(v = {}) { this.personen.push({ k: 'n' + (this.z++), name: '', bereich: '', rolle: '', text: '', email: '', telefon: '', bild: '', url: '', weg: false, ...v }) },
+                uebernehmen() {
+                    this.personen = this.personen.filter(q => q.name.trim() || q.rolle.trim() || q.url);
+                    const da = new Set(this.personen.map(q => (q.name + '|' + q.bereich).toLowerCase()));
+                    let n = 0;
+                    this.ausTool.forEach(v => { if (!da.has((v.name + '|' + v.bereich).toLowerCase())) { this.neu(v); n++; } });
+                    this.meldung = n ? n + ' Personen übernommen. Bitte Fotos ergänzen und prüfen, ob alle einverstanden sind.' : 'Alle Personen aus dem Tool sind schon in der Liste.';
+                },
                 schieben(n, d) { const m = n + d; if (m < 0 || m >= this.personen.length) return; this.personen.splice(m, 0, this.personen.splice(n, 1)[0]) } }"
              x-init="personen.length || neu()">
             <template x-for="(q, n) in personen" :key="q.k">
@@ -276,6 +308,7 @@
                     </div>
                     <div class="grid gap-2 sm:grid-cols-2">
                         <div><label class="feld-label" :for="'b{{ $b->id }}_tn' + n">Name</label><input :id="'b{{ $b->id }}_tn' + n" type="text" :name="'daten[personen][' + n + '][name]'" x-model="q.name" maxlength="80" class="feld" placeholder="Vorname Name"></div>
+                        <div class="sm:col-span-2"><label class="feld-label" :for="'b{{ $b->id }}_tb' + n">Bereich</label><input :id="'b{{ $b->id }}_tb' + n" type="text" :name="'daten[personen][' + n + '][bereich]'" x-model="q.bereich" maxlength="60" class="feld" list="b{{ $b->id }}_bereiche" placeholder="z.B. Leitung, Festwirtschaft, Spielbetrieb"></div>
                         <div><label class="feld-label" :for="'b{{ $b->id }}_tr' + n">Funktion</label><input :id="'b{{ $b->id }}_tr' + n" type="text" :name="'daten[personen][' + n + '][rolle]'" x-model="q.rolle" maxlength="80" class="feld" placeholder="z.B. OK-Präsident"></div>
                         <div class="sm:col-span-2"><label class="feld-label" :for="'b{{ $b->id }}_tt' + n">Kurzer Text (freiwillig)</label><textarea :id="'b{{ $b->id }}_tt' + n" :name="'daten[personen][' + n + '][text]'" x-model="q.text" maxlength="500" rows="2" class="feld font-normal"></textarea></div>
                         <div><label class="feld-label" :for="'b{{ $b->id }}_te' + n">E-Mail (freiwillig)</label><input :id="'b{{ $b->id }}_te' + n" type="email" :name="'daten[personen][' + n + '][email]'" x-model="q.email" maxlength="150" class="feld"></div>
@@ -288,7 +321,12 @@
                     </div>
                 </div>
             </template>
-            <button type="button" class="label flex items-center gap-1 text-rot" x-show="personen.length < 60" x-on:click="neu()"><x-icon name="plus" class="h-4 w-4" /> Person hinzufügen</button>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <button type="button" class="label flex items-center gap-1 text-rot" x-show="personen.length < 60" x-on:click="neu()"><x-icon name="plus" class="h-4 w-4" /> Person hinzufügen</button>
+                <button type="button" class="label flex items-center gap-1 text-rot" x-show="ausTool.length" x-on:click="uebernehmen()" data-team-aus-tool><x-icon name="ressorts" class="h-4 w-4" /> Aus dem OK-Tool übernehmen</button>
+            </div>
+            <p x-show="meldung" x-text="meldung" class="mt-2 border-l-4 border-gelb bg-kreide px-3 py-2 text-xs" role="status"></p>
+            <p class="mt-2 text-xs text-beton">Gleicher Bereich = eine Gruppe mit Zwischentitel auf der Webseite, in der Reihenfolge der Liste. «Aus dem OK-Tool übernehmen» holt Namen, Ressort und Ressortleitung, aber keine Kontaktdaten. Nur veröffentlichen, wer einverstanden ist.</p>
             <p class="mt-1 text-xs text-beton">Fotos: JPG, PNG oder WebP, werden verkleinert, Standortdaten werden entfernt. Nach einem Fehler beim Speichern neu gewählte Fotos bitte nochmals wählen.</p>
             @if ($alt) @foreach (collect($errors->get('daten.personen.*'))->merge($errors->get('personen_bild.*')) as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
         </div>
