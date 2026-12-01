@@ -134,7 +134,7 @@ class WebseiteBausteineTest extends OkTestCase
             'bild' => [['breite' => 'schmal', 'text' => 'Unterschrift QQ'], ['bild' => UploadedFile::fake()->image('b.png', 300, 200)], ['Unterschrift QQ', 'data-bild="schmal"']],
             'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie', 'lg:grid-cols-4']],
             'video' => [['titel' => 'Video QQ', 'url' => 'https://youtu.be/dQw4w9WgXcQ'], [], ['Video QQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']],
-            'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '/x']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
+            'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
             'links' => [['titel' => 'Links QQ', 'eintraege' => [['text' => 'Link QQ', 'link' => 'https://example.ch', 'info' => 'Info QQ']]], [], ['Links QQ', 'Link QQ', 'Info QQ', 'data-links']],
             'downloads' => [['titel' => 'Dateien QQ', 'quelle' => 'auswahl', 'dokumente' => [$d->id]], [], ['Dateien QQ', 'Reglement QQ', route('webseite.download', $d)]],
             'tabelle' => [['titel' => 'Zeiten QQ', 'inhalt' => "Zeit | Kategorie\n09.00 | Junioren F", 'kopfzeile' => 1], [], ['Zeiten QQ', '<th', 'Junioren F']],
@@ -145,7 +145,7 @@ class WebseiteBausteineTest extends OkTestCase
             'kontakt' => [['titel' => 'Kontakt QQ', 'text' => 'Ruf an', 'email' => 'ok@example.ch', 'telefon' => '+41 71 000 00 00'], [], ['Kontakt QQ', 'mailto:ok@example.ch', 'tel:+41710000000']],
             'spalten' => [['titel' => 'Spalten QQ', 'text' => 'Links QQ', 'bild_seite' => 'links', 'knopf_text' => 'Mehr QQ', 'knopf_link' => 'https://example.ch'], ['bild' => UploadedFile::fake()->image('s.jpg')], ['Spalten QQ', 'Mehr QQ', 'data-spalten']],
             'hero' => [['ueber' => 'Banner Ueber', 'titel' => 'Banner QQ', 'text' => 'Kurz QQ', 'knopf_text' => 'Los QQ', 'knopf_link' => '/kontakt', 'hoehe' => 'gross'], [], ['Banner QQ', 'Los QQ', 'data-banner']],
-            'faq' => [['titel' => 'Fragen QQ', 'eintraege' => [['frage' => 'Wann QQ?', 'antwort' => 'Am Samstag QQ'], ['frage' => '', 'antwort' => 'weg']]], [], ['Fragen QQ', '<details', 'Am Samstag QQ']],
+            'faq' => [['titel' => 'Fragen QQ', 'eintraege' => [['frage' => 'Wann QQ?', 'antwort' => 'Am Samstag QQ'], ['frage' => '', 'antwort' => '']]], [], ['Fragen QQ', '<details', 'Am Samstag QQ']],
             'abstand' => [['groesse' => 'gross', 'linie' => 1], [], ['data-abstand', 'h-20']],
         ];
         $this->assertSame(array_keys(Bausteine::TYPEN), array_keys($faelle));
@@ -245,6 +245,54 @@ class WebseiteBausteineTest extends OkTestCase
         $this->actingAs($admin)->get(route('admin.webseite'))->assertSee('Webseite gestalten')->assertSee(url('/infos').'?gestalten=1', false);
     }
 
+    public function test_downloads_verwalten_und_hochladen(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $seite = WebseiteSeite::create(['titel' => 'Dl QQ', 'slug' => 'dl-qq', 'sichtbar' => true, 'sortierung' => 70]);
+        $doks = collect(['Reglement QQ', 'Spielplan QQ', 'Anfahrt QQ'])->map(function ($t, $n) use ($admin) {
+            Storage::disk('local')->put("dokumente/d$n.pdf", '%PDF qq');
+
+            return Dokument::create(['titel' => $t, 'typ' => 'datei', 'pfad' => "dokumente/d$n.pdf", 'original_name' => "d$n.pdf", 'mime' => 'application/pdf', 'user_id' => $admin->id]);
+        });
+        $b = $this->neu('seite-'.$seite->id, 'downloads');
+
+        // Auswahl in eigener Reihenfolge, Anzeigename, doppelte fallen weg
+        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl', 'dokumente' => [$doks[2]->id, $doks[0]->id, $doks[2]->id], 'namen' => [$doks[0]->id => 'Reglement 2027']])->assertSessionHasNoErrors();
+        $this->assertSame([$doks[2]->id, $doks[0]->id], $b->fresh()->daten['dokumente']);
+        // Editor zeigt die gewaehlten Dateien in dieser Reihenfolge und die anderen als Katalog
+        $html = $this->actingAs($admin)->get('/dl-qq?gestalten=1')->assertOk()->assertSee('data-downloads-editor', false)->getContent();
+        // Alpine-Daten: zuerst die Auswahl (Anfahrt, Reglement mit Anzeigename), danach der Katalog
+        $roh = str_replace(['\\u0022', '\\u0027', '\\/'], ['"', "'", '/'], html_entity_decode($html));
+        $this->assertMatchesRegularExpression('/auswahl: JSON.parse\(.*?"id":'.$doks[2]->id.'.*?"id":'.$doks[0]->id.'.*?"name":"Reglement 2027"/s', $roh);
+        auth()->logout();
+        $this->get('/dl-qq')->assertSeeInOrder(['Anfahrt QQ', 'Reglement 2027'])->assertDontSee('Spielplan QQ');
+        $this->get(route('webseite.download', $doks[0]))->assertOk();
+        $this->get(route('webseite.download', $doks[1]))->assertNotFound();
+
+        // Neue Dateien direkt im Baustein hochladen: landen in der Dateiablage unter Allgemein / Webseite und hinten in der Liste
+        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl', 'dokumente' => [$doks[0]->id]],
+            ['neue_dateien' => [UploadedFile::fake()->create('Hallenplan 2027.pdf', 30, 'application/pdf'), UploadedFile::fake()->create('Liste.xlsx', 10)]])->assertSessionHasNoErrors();
+        $ids = $b->fresh()->daten['dokumente'];
+        $this->assertCount(3, $ids);
+        $this->assertSame($doks[0]->id, $ids[0]);
+        $neu = Dokument::find($ids[1]);
+        $this->assertSame('Hallenplan 2027', $neu->titel);
+        $this->assertSame('Webseite', $neu->ordner->name);
+        $this->assertNull($neu->ressort_id);
+        auth()->logout();
+        $this->get(route('webseite.download', $neu))->assertOk();
+        // Entfernt: nicht mehr herunterladbar, bleibt aber in der Dateiablage
+        $this->get(route('webseite.download', $doks[2]))->assertNotFound();
+        $this->assertNotNull($doks[2]->fresh());
+
+        // Unerlaubte Dateitypen
+        $this->speichern($b, ['quelle' => 'auswahl'], ['neue_dateien' => [UploadedFile::fake()->createWithContent('x.svg', '<svg onload="alert(1)"/>')]])->assertSessionHasErrors('neue_dateien.0');
+        // Alles entfernen geht
+        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl'])->assertSessionHasNoErrors();
+        $this->assertSame([], $b->fresh()->daten['dokumente']);
+    }
+
     public function test_hintergrund_nur_aus_palette(): void
     {
         $b = $this->neu('start', 'text');
@@ -326,7 +374,11 @@ class WebseiteBausteineTest extends OkTestCase
         auth()->logout();
         $this->get(route('webseite.start'))->assertSee('data-recht', false)->assertSee(route('webseite.impressum'))->assertDontSee(route('webseite.datenschutz'));
         $this->get(route('webseite.impressum'))->assertOk()->assertSee('FC Münsterlingen QQ');
-        $this->neu('datenschutz', 'text');
+        // Ein leerer Baustein reicht nicht, erst mit Inhalt erscheint der Link
+        $ds = $this->neu('datenschutz', 'text');
+        auth()->logout();
+        $this->get(route('webseite.start'))->assertDontSee(route('webseite.datenschutz'));
+        $this->speichern($ds, ['text' => 'Wir speichern nichts QQ'])->assertSessionHasNoErrors();
         auth()->logout();
         $this->get(route('webseite.start'))->assertSee(route('webseite.datenschutz'));
         // Adressen sind fuer eigene Seiten gesperrt

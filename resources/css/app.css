@@ -150,7 +150,7 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .flaeche-nacht .text-beton, .flaeche-rot .text-beton { color: rgb(255 255 255 / 0.75); }
     .flaeche-nacht .text-rot, .flaeche-rot .text-rot { color: #fff; }
     .flaeche-nacht .webtext a:not(.knopf-rot), .flaeche-rot .webtext a:not(.knopf-rot) { color: #fff; }
-    .flaeche-rot .webtext li::before { background-color: #fff; }
+    .flaeche-rot .webtext li::before, .flaeche-nacht .webtext li::before { background-color: #fff; }
     .flaeche-nacht .knopf-nacht, .flaeche-rot .knopf-rot { background-color: #fff; color: theme('colors.nacht.DEFAULT'); }
     .flaeche-nacht .knopf-nacht:hover, .flaeche-rot .knopf-rot:hover { background-color: theme('colors.kreide'); }
     .flaeche-nacht .knopf-rahmen, .flaeche-rot .knopf-rahmen { border-color: rgb(255 255 255 / 0.6); background-color: transparent; color: #fff; }
@@ -162,14 +162,20 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .flaeche-nacht .karte-hell .text-beton, .flaeche-rot .karte-hell .text-beton { color: theme('colors.beton.DEFAULT'); }
     .flaeche-nacht .karte-hell .text-rot, .flaeche-rot .karte-hell .text-rot,
     .flaeche-nacht .karte-hell .webtext a:not(.knopf-rot), .flaeche-rot .karte-hell .webtext a:not(.knopf-rot) { color: theme('colors.rot.DEFAULT'); }
-    .flaeche-rot .karte-hell .webtext li::before { background-color: theme('colors.rot.DEFAULT'); }
+    .flaeche-rot .karte-hell .webtext li::before, .flaeche-nacht .karte-hell .webtext li::before { background-color: theme('colors.rot.DEFAULT'); }
     .flaeche-rot .karte-hell .knopf-rot { background-color: theme('colors.rot.DEFAULT'); color: #fff; }
     .flaeche-nacht .karte-hell .knopf-rahmen, .flaeche-rot .karte-hell .knopf-rahmen { border-color: rgb(20 33 61 / 0.2); background-color: #fff; color: theme('colors.nacht.DEFAULT'); }
 }
 
 /* Gestalten der Webseite direkt auf der Seite (nur Admins, ?gestalten=1) */
 @layer components {
-    [data-gestalten] { @apply relative cursor-pointer outline-offset-[-2px]; }
+    [data-gestalten] { @apply relative cursor-pointer outline-offset-[-2px]; scroll-margin-top: 14rem; }
+    /* Karten und Videos sollen beim Gestalten den Klick nicht schlucken */
+    [data-gestalten] iframe { pointer-events: none; }
+    /* Im schmalen Bearbeitungsfeld alles untereinander, egal wie breit der Bildschirm ist */
+    .gestalten-panel [class*="grid-cols-"] { grid-template-columns: minmax(0, 1fr) !important; }
+    .gestalten-panel [class*="col-span-"] { grid-column: auto !important; }
+    .gestalten-panel [data-eintrag] > div:last-child { justify-content: flex-end; }
     [data-gestalten]:hover, [data-gestalten]:focus-within { outline: 2px dashed theme('colors.rot.DEFAULT'); }
     [data-gestalten][data-versteckt] > :not([data-gestalten-ui]) { @apply opacity-40; }
     .gestalten-leiste { @apply absolute right-2 top-2 z-20 hidden cursor-default items-center gap-px bg-nacht p-1 text-white; }
@@ -178,6 +184,10 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .gestalten-plus { @apply absolute -bottom-4 left-1/2 z-20 hidden -translate-x-1/2 cursor-default; }
     [data-gestalten]:hover > .gestalten-plus, [data-gestalten]:focus-within > .gestalten-plus { @apply flex; }
     .gestalten-panel { @apply fixed bottom-0 right-0 top-0 z-50 w-full max-w-md overflow-y-auto border-l border-nacht/15 bg-white text-nacht sm:w-[440px]; }
+}
+/* Am PC rueckt die Seite beim offenen Bearbeitungsfeld nach links, damit nichts verdeckt ist */
+@media (min-width: 1024px) {
+    html.gestalten-offen body { padding-right: 440px; }
 }
 @media (hover: none) {
     /* Am Handy gibt es kein Ueberfahren: Leiste und Einfuegen unter dem Baustein zeigen, ohne Inhalt zu verdecken */

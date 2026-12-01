@@ -14,6 +14,11 @@ use Illuminate\Support\HtmlString;
  */
 class Textformat
 {
+    /** Erlaubte Links: https/http, mailto oder eine Seite dieser Webseite (auch mit #Anker oder ?Parameter), nie //andere-seite. */
+    public const LINK_MUSTER = '#^(https?://[^\s<>"]+|mailto:[^\s<>"@]+@[^\s<>"]+|/(?!/)[a-z0-9/_\-.~%?=&\#]*)$#iu';
+
+    public const LINK_FEHLER = 'Der Link muss mit https:// oder http:// beginnen, mit mailto: oder mit einer Seite dieser Webseite wie /infos.';
+
     public const HILFE = '## Zwischentitel | - Aufzählung | [Text](https://link.ch) | > [Knopf](https://link.ch) | leere Zeile = neuer Absatz';
 
     public static function html(?string $text): HtmlString
@@ -43,7 +48,7 @@ class Textformat
             } elseif (preg_match('/^##\s+(.+)$/u', $zeile, $m)) {
                 $schliessen();
                 $html[] = '<h3>'.e($m[1]).'</h3>';
-            } elseif (preg_match('/^>\s*\[([^\]]+)\]\(([^)\s]+)\)\s*$/u', $zeile, $m) && self::erlaubt($m[2])) {
+            } elseif (preg_match('/^>\s*\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)\s*$/u', $zeile, $m) && self::erlaubt($m[2])) {
                 $schliessen();
                 $html[] = '<p><a href="'.e($m[2]).'" class="knopf-rot"'.self::extern($m[2]).'>'.e($m[1]).'</a></p>';
             } elseif (preg_match('/^[-*]\s+(.+)$/u', $zeile, $m)) {
@@ -67,10 +72,10 @@ class Textformat
     /** Eine Zeile maskieren und Links [Text](url) erlauben. */
     protected static function zeile(string $zeile): string
     {
-        $teile = preg_split('/(\[[^\]]+\]\([^)\s]+\))/u', $zeile, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $teile = preg_split('/(\[[^\]]+\]\((?:[^()\s]|\([^()\s]*\))+\))/u', $zeile, -1, PREG_SPLIT_DELIM_CAPTURE);
         $aus = '';
         foreach ($teile as $teil) {
-            if (preg_match('/^\[([^\]]+)\]\(([^)\s]+)\)$/u', $teil, $m) && self::erlaubt($m[2])) {
+            if (preg_match('/^\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)$/u', $teil, $m) && self::erlaubt($m[2])) {
                 $aus .= '<a href="'.e($m[2]).'"'.self::extern($m[2]).'>'.e($m[1]).'</a>';
             } else {
                 $aus .= e($teil);
@@ -82,7 +87,7 @@ class Textformat
 
     protected static function erlaubt(string $url): bool
     {
-        return (bool) preg_match('#^(https?://[^\s<>"]+|mailto:[^\s<>"@]+@[^\s<>"]+|/[a-z0-9/_\-]*)$#iu', $url);
+        return (bool) preg_match(self::LINK_MUSTER, $url);
     }
 
     protected static function extern(string $url): string

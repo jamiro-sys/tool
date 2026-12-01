@@ -54,6 +54,9 @@
 </div>
 
 {{-- Meldung nach dem Speichern --}}
+@if (session('warnung'))
+    <div class="fixed bottom-28 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-gelb bg-white px-4 py-3 text-sm sm:bottom-20" data-gestalten-ui role="alert">{{ session('warnung') }}</div>
+@endif
 @if (session('erfolg'))
     <div class="fixed bottom-28 left-1/2 z-40 sm:bottom-20 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 border-l-4 border-rot bg-white px-4 py-3 text-sm shadow-none" x-data="{ da: true }" x-show="da" x-init="setTimeout(() => da = false, 4000)" data-gestalten-ui role="status">{{ session('erfolg') }}</div>
 @endif
@@ -68,10 +71,11 @@
                 <h2 class="titel text-sm">{{ \App\Support\Bausteine::name($b->typ) }}</h2>
                 <button type="button" class="knopf-leise knopf-klein" x-on:click="$store.gestalten.schliessen()" aria-label="Schliessen"><x-icon name="x" class="h-4 w-4" /></button>
             </div>
-            <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" class="p-4" data-baustein-formular="{{ $b->typ }}">@csrf
+            <form method="POST" action="{{ route('admin.webseite.block.speichern', $b) }}" enctype="multipart/form-data" class="p-4" data-baustein-formular="{{ $b->typ }}" x-data="{ geaendert: false }" x-on:input="geaendert = true" x-on:change="geaendert = true">@csrf
                 <input type="hidden" name="_block" value="{{ $b->id }}"><input type="hidden" name="gestalten" value="1">
                 @if ($alt && $errors->any())
-                    <p class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs">Bitte prüfen: {{ $errors->first() }}</p>
+                    <div class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs" data-fehler><p class="font-bold">Nicht gespeichert, bitte prüfen:</p>
+                        <ul class="mt-1 list-disc pl-4">@foreach (collect($errors->all())->unique() as $fehler)<li>{{ $fehler }}</li>@endforeach</ul></div>
                 @endif
                 <div class="grid gap-4">@include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt, 'dateien' => $dateien])</div>
                 <div class="mt-4 grid gap-4 border-t border-nacht/10 pt-4">
@@ -85,7 +89,8 @@
                 </div>
                 <div class="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-nacht/10 bg-white px-4 py-3">
                     <button class="knopf-rot flex-1">Speichern</button>
-                    <button type="button" class="knopf-leise" x-on:click="$store.gestalten.schliessen()">Abbrechen</button>
+                    {{-- Abbrechen verwirft Aenderungen: bei geaendertem Formular Seite neu laden --}}
+                    <button type="button" class="knopf-leise" x-on:click="geaendert ? (location.href = location.pathname + '?gestalten=1&t=' + Date.now() + '#baustein-{{ $b->id }}') : $store.gestalten.schliessen()">Abbrechen</button>
                 </div>
             </form>
         </aside>
@@ -113,7 +118,7 @@
     <div x-show="$store.gestalten.handy" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-nacht/80 p-4" x-on:click.self="$store.gestalten.handy = false" x-on:keydown.escape.window="$store.gestalten.handy = false" role="dialog" aria-label="Handy-Ansicht">
         <div class="flex h-full max-h-[860px] flex-col items-center gap-3">
             <div class="h-full w-[390px] max-w-full overflow-hidden border-[10px] border-nacht bg-white">
-                <template x-if="$store.gestalten.handy"><iframe src="{{ url()->current() }}" title="Handy-Ansicht" class="h-full w-full"></iframe></template>
+                <template x-if="$store.gestalten.handy"><iframe src="{{ url()->current() }}?vorschau=1" title="Handy-Ansicht" class="h-full w-full"></iframe></template>
             </div>
             <button type="button" class="knopf-rot knopf-klein" x-on:click="$store.gestalten.handy = false">Schliessen</button>
         </div>

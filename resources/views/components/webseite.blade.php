@@ -27,22 +27,22 @@
 <body class="flex min-h-screen flex-col bg-kreide" data-webseite>
     <div x-data="{ menue: false }" class="sticky top-0 z-30">
         <x-anstoss :href="route('webseite.start')" :zeile1="$kopf['zeile1']" :zeile2="$kopf['zeile2']" :unter="$kopf['zeile3']">
-            <button type="button" class="flex h-11 w-11 items-center justify-center text-white md:hidden" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">
+            <button type="button" class="flex h-11 w-11 items-center justify-center text-white lg:hidden" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">
                 <svg x-show="!menue" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                 <svg x-show="menue" x-cloak class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
         </x-anstoss>
         {{-- Reiter: am PC als Leiste, am Handy als aufklappbares Menue --}}
         <nav class="bg-nacht text-white" aria-label="Hauptmenü">
-            <ul class="mx-auto hidden max-w-6xl flex-wrap items-stretch px-[4%] md:flex">
+            <ul class="mx-auto hidden max-w-6xl flex-wrap items-stretch px-[4%] lg:flex">
                 @foreach ($reiter as $r)
-                    <li><a href="{{ $r['url'] }}" class="block border-b-4 px-4 py-3 text-xs font-bold uppercase tracking-label {{ $r['aktiv'] ? 'border-rot' : 'border-transparent text-white/75 hover:text-white' }}" @if ($r['aktiv']) aria-current="page" @endif>{{ $r['name'] }}</a></li>
+                    <li><a href="{{ $r['url'] }}" class="block border-b-4 px-3 py-3 text-xs xl:px-4 font-bold uppercase tracking-label {{ $r['aktiv'] ? 'border-rot' : 'border-transparent text-white/75 hover:text-white' }}" @if ($r['aktiv']) aria-current="page" @endif>{{ $r['name'] }}</a></li>
                 @endforeach
                 <li class="ml-auto"><a href="{{ route('start') }}" class="flex h-full items-center gap-2 px-4 text-xs font-bold uppercase tracking-label text-white/75 hover:text-white" data-login>
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
                     {{ $eingeloggt ? 'Zum OK-Tool' : 'Login' }}</a></li>
             </ul>
-            <ul x-show="menue" x-cloak x-collapse class="divide-y divide-white/10 md:hidden">
+            <ul x-show="menue" x-cloak x-collapse class="divide-y divide-white/10 lg:hidden">
                 @foreach ($reiter as $r)
                     <li><a href="{{ $r['url'] }}" class="flex items-center gap-3 px-[6%] py-4 text-sm font-bold uppercase tracking-label {{ $r['aktiv'] ? 'text-white' : 'text-white/75' }}"><span class="h-4 w-1 {{ $r['aktiv'] ? 'bg-rot' : 'bg-transparent' }}"></span>{{ $r['name'] }}</a></li>
                 @endforeach
