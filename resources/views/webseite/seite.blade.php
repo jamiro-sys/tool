@@ -36,7 +36,8 @@
     @foreach ($abschnitte as $abschnitt)
         @if ($abschnitt['voll'])
             @php $b = $abschnitt['teile'][0]['b']; @endphp
-            <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" @if ($gestalten) @include('webseite._gestalten_attr') @endif>
+            @php $r = \App\Support\Bausteine::rahmen($b, true); @endphp
+            <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" @if ($r['klasse']) class="{{ $r['klasse'] }}" @endif @if ($r['style']) style="{{ $r['style'] }}" @endif @if ($gestalten) @include('webseite._gestalten_attr') @endif>
                 {!! $abschnitt['teile'][0]['html'] !!}
                 @if ($gestalten) @include('webseite._gestalten_leiste') @include('webseite._gestalten_einfuegen', ['vor' => $b]) @endif
             </div>
@@ -46,8 +47,9 @@
                     @php
                         $b = $t['b'];
                         $akzent = in_array($b->typ, ['text'], true) && $b->wert('akzent') ? 'border-l-4 '.($b->hintergrund === 'rot' ? 'border-gelb' : 'border-rot').($b->hintergrund === 'kreide' ? ' pl-5' : '') : '';
+                        $r = \App\Support\Bausteine::rahmen($b);
                     @endphp
-                    <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" class="{{ $b->breite === 'halb' ? '' : 'md:col-span-2' }} {{ \App\Support\Bausteine::flaeche($b->hintergrund) }} {{ $akzent }}" @if ($gestalten) @include('webseite._gestalten_attr') @endif>{!! $t['html'] !!}@if ($gestalten)@include('webseite._gestalten_leiste')@include('webseite._gestalten_einfuegen', ['vor' => $b])@endif</div>
+                    <div id="baustein-{{ $b->id }}" data-baustein="{{ $b->typ }}" class="{{ $b->breite === 'halb' ? '' : 'md:col-span-2' }} {{ $r['klasse'] }} {{ $akzent }}" @if ($r['style']) style="{{ $r['style'] }}" @endif @if ($gestalten) @include('webseite._gestalten_attr') @endif>{!! $t['html'] !!}@if ($gestalten)@include('webseite._gestalten_leiste')@include('webseite._gestalten_einfuegen', ['vor' => $b])@endif</div>
                 @endforeach
             </div>
         @endif

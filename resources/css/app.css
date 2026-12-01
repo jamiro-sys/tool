@@ -140,7 +140,36 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .webtext li { @apply relative pl-4; }
     .webtext li::before { content: ''; @apply absolute left-0 top-[0.6em] h-1.5 w-1.5 bg-rot; }
     .webtext a:not(.knopf-rot) { @apply font-bold text-rot underline underline-offset-2 hover:text-rot-dunkel; }
-    .webtext .knopf-rot { @apply no-underline; }
+    .webtext .knopf-rot, .webtext .knopf-nacht, .webtext .knopf-rahmen { @apply no-underline; }
+    /* Formate aus dem Editor */
+    .webtext h2 { @apply titel pt-2 text-2xl sm:text-3xl; }
+    .webtext h4 { @apply titel pt-1 text-base; }
+    .webtext ol { @apply list-decimal space-y-1 pl-6; }
+    .webtext ol li { @apply pl-1; }
+    .webtext ol li::before { content: none; }
+    .webtext li > p { @apply mt-0; }
+    .webtext li > * + * { @apply mt-1; }
+    .webtext blockquote { @apply border-l-4 border-rot pl-4 text-base font-bold sm:text-lg; }
+    .webtext hr { @apply my-6 border-0 border-t-2 border-current opacity-20; }
+    .webtext u { @apply underline-offset-2; }
+    .webtext p:empty::before { content: '\00a0'; }
+    .webtext [style*="font-size"] { line-height: 1.25; }
+}
+
+/* Texteditor wie in Word (Webseite) */
+@layer components {
+    .texteditor { @apply border border-nacht/20 bg-white; }
+    .texteditor:focus-within { @apply border-rot; }
+    .texteditor-leiste { @apply sticky top-0 z-[5] flex flex-wrap items-center gap-0.5 border-b border-nacht/10 bg-kreide p-1; }
+    .texteditor-knopf { @apply inline-flex h-8 min-w-8 items-center justify-center px-1.5 text-sm text-nacht hover:bg-white; }
+    .texteditor-knopf.aktiv { @apply bg-nacht text-white hover:bg-nacht; }
+    .texteditor-wahl { @apply h-8 border border-nacht/15 bg-white px-1.5 text-xs text-nacht focus:border-rot focus:outline-none; }
+    .texteditor-trenner { @apply mx-0.5 h-5 w-px bg-nacht/15; }
+    .texteditor-farben { @apply absolute left-0 top-full z-20 mt-1 w-56 border border-nacht/20 bg-white p-3; }
+    .texteditor-flaeche { @apply cursor-text text-nacht; }
+    .texteditor-flaeche .ProseMirror { @apply min-h-[inherit] px-3 py-2 outline-none; min-height: inherit; }
+    .texteditor-flaeche .ProseMirror a { cursor: text; }
+    .texteditor-flaeche .ProseMirror-selectednode { outline: 2px solid theme('colors.rot.DEFAULT'); }
 }
 
 /* Bausteine der Webseite auf Nachtblau oder FCM-Rot: Schrift weiss, nie Rot auf Nachtblau */
@@ -196,3 +225,25 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     [data-gestalten] > .gestalten-leiste .gestalten-knopf.bg-rot { background: theme('colors.rot.DEFAULT'); }
     [data-gestalten] > .gestalten-plus { display: flex; position: static; transform: none; justify-content: center; margin-top: 0.25rem; }
 }
+
+/* Gestaltung je Baustein (Bausteine::rahmen): eigene Farben, Groessen und Ausrichtung */
+.gst-textfarbe, .gst-textfarbe .webtext, .gst-textfarbe p, .gst-textfarbe li { color: var(--gst-text); }
+.gst-titelfarbe .titel, .gst-titelfarbe h2, .gst-titelfarbe h3, .gst-titelfarbe h4 { color: var(--gst-titel) !important; }
+.gst-titel-klein :is(h1, h2).titel { font-size: 1.125rem !important; }
+.gst-titel-gross :is(h1, h2).titel { font-size: 2.25rem !important; }
+.gst-titel-riesig :is(h1, h2).titel { font-size: 2.75rem !important; }
+@media (min-width: 640px) {
+    .gst-titel-gross :is(h1, h2).titel { font-size: 3rem !important; }
+    .gst-titel-riesig :is(h1, h2).titel { font-size: 4.5rem !important; }
+}
+.gst-text-klein :is(.webtext, p, li, figcaption) { font-size: 0.8125rem; }
+.gst-text-gross :is(.webtext, p, li, figcaption) { font-size: 1.125rem; }
+.gst-text-riesig :is(.webtext, p, li, figcaption) { font-size: 1.375rem; }
+.gst-links { text-align: left; }
+.gst-mitte { text-align: center; }
+.gst-rechts { text-align: right; }
+.gst-mitte :is(.flex-wrap, .grid) { justify-content: center; }
+.gst-rechts :is(.flex-wrap) { justify-content: flex-end; }
+.gst-mitte .webtext ul, .gst-mitte .webtext ol, .gst-rechts .webtext ul, .gst-rechts .webtext ol { display: inline-block; text-align: left; }
+/* Im Bearbeitungsfeld bleibt die Werkzeugleiste unter dessen Kopf */
+.gestalten-panel .texteditor-leiste { top: 3.6rem; }

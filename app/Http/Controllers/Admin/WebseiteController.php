@@ -201,8 +201,9 @@ class WebseiteController extends Controller
 
     public function turnier(Request $request, Ausgabe $ausgabe)
     {
-        $daten = $request->validate(['auf_webseite' => ['boolean'], 'webseite_text' => ['nullable', 'string', 'max:3000']]);
-        $ausgabe->update(['auf_webseite' => $request->boolean('auf_webseite'), 'webseite_text' => $daten['webseite_text'] ?? null]);
+        $daten = $request->validate(['auf_webseite' => ['boolean'], 'webseite_text' => ['nullable', 'string', 'max:30000']]);
+        $text = \App\Support\Textformat::istHtml($daten['webseite_text'] ?? '') ? \App\Support\Textformat::bereinigen($daten['webseite_text']) : trim((string) ($daten['webseite_text'] ?? ''));
+        $ausgabe->update(['auf_webseite' => $request->boolean('auf_webseite'), 'webseite_text' => $text !== '' ? $text : null]);
 
         return redirect(route('admin.webseite').'#turniere')->with('erfolg', $ausgabe->titel.' gespeichert.');
     }

@@ -40,6 +40,9 @@ class WebseiteBlock extends Model
         foreach ((array) ($d['bilder'] ?? []) as $b) {
             $pfade[] = $b['pfad'] ?? null;
         }
+        foreach ((array) ($d['personen'] ?? []) as $p) {
+            $pfade[] = $p['bild'] ?? null;
+        }
 
         return array_values(array_filter($pfade, fn ($p) => is_string($p) && str_starts_with($p, WebseiteBild::ORDNER.'/')));
     }
@@ -62,6 +65,9 @@ class WebseiteBlock extends Model
         }
         foreach ((array) ($daten['bilder'] ?? []) as $i => $b) {
             $daten['bilder'][$i]['pfad'] = $kopie($b['pfad'] ?? null);
+        }
+        foreach ((array) ($daten['personen'] ?? []) as $i => $p) {
+            $daten['personen'][$i]['bild'] = $kopie($p['bild'] ?? null);
         }
         // Direkt nach dem Original einreihen
         static::where('seite', $this->seite)->where('sortierung', '>', $this->sortierung)->increment('sortierung', 10);

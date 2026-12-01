@@ -36,12 +36,112 @@ class Bausteine
         'kontakt' => ['Kontaktbox', 'Text, E-Mail und Telefon des OK.', 'mail'],
         'spalten' => ['Zwei Spalten', 'Text und Bild nebeneinander.', 'spalten'],
         'hero' => ['Banner', 'Grosses Bild über die ganze Breite mit Titel und Knopf.', 'banner'],
+        'team' => ['Team', 'Personen mit Foto, Funktion und Kontakt, z. B. das OK.', 'team'],
         'faq' => ['Fragen und Antworten', 'Aufklapper, z. B. für häufige Fragen.', 'faq'],
         'abstand' => ['Abstand oder Linie', 'Luft zwischen Bausteinen, auf Wunsch mit Linie.', 'abstand'],
     ];
 
-    /** Hintergruende nur aus dem FCM-Styleguide. Die Schrift passt sich an (Weiss auf Nachtblau und Rot). */
-    public const HINTERGRUENDE = ['kreide' => 'Kreide (ohne Fläche)', 'weiss' => 'Weiss', 'nacht' => 'Nachtblau', 'rot' => 'FCM-Rot'];
+    /** Hintergruende: FCM-Farben zuerst, dazu jede eigene Farbe. Die Schrift passt sich an (Weiss auf dunklen Flaechen). */
+    public const HINTERGRUENDE = ['kreide' => 'Kreide (ohne Fläche)', 'weiss' => 'Weiss', 'nacht' => 'Nachtblau', 'rot' => 'FCM-Rot', 'eigen' => 'Eigene Farbe'];
+
+    /** Gestaltung je Baustein (daten.stil): Wahlfelder mit ihren Werten. Leer = Standard. */
+    public const STIL_WAHL = [
+        'titelgroesse' => ['Titelgrösse', ['klein' => 'Klein', 'gross' => 'Gross', 'riesig' => 'Sehr gross']],
+        'textgroesse' => ['Textgrösse', ['klein' => 'Klein', 'gross' => 'Gross', 'riesig' => 'Sehr gross']],
+        'ausrichtung' => ['Ausrichtung', ['links' => 'Links', 'mitte' => 'Zentriert', 'rechts' => 'Rechts']],
+        'abstand_oben' => ['Abstand oben', ['kein' => 'Kein', 'mehr' => 'Mehr', 'viel' => 'Viel']],
+        'abstand_unten' => ['Abstand unten', ['kein' => 'Kein', 'mehr' => 'Mehr', 'viel' => 'Viel']],
+        'innen' => ['Innenabstand (bei Farbfläche)', ['kein' => 'Kein', 'klein' => 'Klein', 'gross' => 'Gross']],
+    ];
+
+    /** Farbfelder der Gestaltung (daten.stil), jeweils #rrggbb. */
+    public const STIL_FARBEN = ['hg_farbe' => 'Eigene Hintergrundfarbe', 'textfarbe' => 'Textfarbe', 'titelfarbe' => 'Titelfarbe'];
+
+    public const FCM_FARBEN = ['#B8161C' => 'FCM-Rot', '#14213D' => 'Nachtblau', '#F5D000' => 'Linien-Gelb', '#5B6472' => 'Betongrau', '#F6F5F0' => 'Kreide', '#FFFFFF' => 'Weiss'];
+
+    /** Pruefregeln fuer die Gestaltung. */
+    public static function stilRegeln(): array
+    {
+        $r = ['stil' => ['nullable', 'array']];
+        foreach (self::STIL_WAHL as $k => [, $werte]) {
+            $r['stil.'.$k] = ['nullable', Rule::in(array_keys($werte))];
+        }
+        foreach (array_keys(self::STIL_FARBEN) as $k) {
+            $r['stil.'.$k] = ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'];
+        }
+
+        return $r;
+    }
+
+    /** Gestaltung aus dem Formular: nur gesetzte Werte speichern. */
+    public static function stilAusEingabe(array $eingabe): array
+    {
+        $stil = [];
+        foreach (array_merge(array_keys(self::STIL_WAHL), array_keys(self::STIL_FARBEN)) as $k) {
+            $w = trim((string) ($eingabe[$k] ?? ''));
+            if ($w !== '') {
+                $stil[$k] = isset(self::STIL_FARBEN[$k]) ? strtoupper($w) : $w;
+            }
+        }
+
+        return $stil;
+    }
+
+    /** Ist eine Farbe dunkel (dann weisse Schrift)? */
+    public static function dunkel(string $hex): bool
+    {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) !== 6) {
+            return false;
+        }
+        [$r, $g, $b] = array_map(fn ($i) => hexdec(substr($hex, $i, 2)) / 255, [0, 2, 4]);
+        $lin = fn ($c) => $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+
+        return 0.2126 * $lin($r) + 0.7152 * $lin($g) + 0.0722 * $lin($b) < 0.4;
+    }
+
+    /** Klassen und Stil fuer den Rahmen eines Bausteins auf der Seite. $voll = ueber die ganze Breite (ohne Flaeche). */
+    public static function rahmen(WebseiteBlock $b, bool $voll = false): array
+    {
+        $stil = (array) $b->wert('stil', []);
+        $w = fn ($k) => (string) ($stil[$k] ?? '');
+        $klassen = [];
+        $css = [];
+        if (! $voll) {
+            if ($b->hintergrund === 'eigen' && $w('hg_farbe') !== '') {
+                $klassen[] = self::dunkel($w('hg_farbe')) ? 'flaeche flaeche-nacht text-white p-5 sm:p-8' : 'flaeche flaeche-weiss p-5 sm:p-8';
+                $css[] = 'background-color: '.$w('hg_farbe');
+            } else {
+                $klassen[] = self::flaeche($b->hintergrund === 'eigen' ? 'kreide' : $b->hintergrund);
+            }
+            $farbig = $b->hintergrund !== 'kreide';
+            if ($farbig && ($p = ['kein' => '0', 'klein' => '0.75rem', 'gross' => '3.5rem'][$w('innen')] ?? null) !== null) {
+                $css[] = 'padding: '.$p;
+            }
+        }
+        $abstand = ['kein' => '-1.5rem', 'mehr' => '2rem', 'viel' => '5rem'];
+        if (isset($abstand[$w('abstand_oben')])) {
+            $css[] = 'margin-top: '.($voll && $w('abstand_oben') === 'kein' ? '0' : $abstand[$w('abstand_oben')]);
+        }
+        if (isset($abstand[$w('abstand_unten')])) {
+            $css[] = 'margin-bottom: '.($voll && $w('abstand_unten') === 'kein' ? '0' : $abstand[$w('abstand_unten')]);
+        }
+        if ($w('textfarbe') !== '') {
+            $klassen[] = 'gst-textfarbe';
+            $css[] = '--gst-text: '.$w('textfarbe');
+        }
+        if ($w('titelfarbe') !== '') {
+            $klassen[] = 'gst-titelfarbe';
+            $css[] = '--gst-titel: '.$w('titelfarbe');
+        }
+        foreach (['titelgroesse' => 'gst-titel-', 'textgroesse' => 'gst-text-', 'ausrichtung' => 'gst-'] as $k => $vor) {
+            if ($w($k) !== '') {
+                $klassen[] = $vor.$w($k);
+            }
+        }
+
+        return ['klasse' => implode(' ', $klassen), 'style' => implode('; ', $css)];
+    }
 
     public const BREITEN = ['voll' => 'Ganze Zeile', 'halb' => 'Halbe Zeile (am PC)'];
 
@@ -80,6 +180,14 @@ class Bausteine
             'abspielen' => ['Text auf dem Video', 'Video abspielen'],
         ],
     ];
+
+    /** Formatierter Text: Editor-HTML bereinigt, alte Kurzzeichen bleiben. Leerer Editor = leer. */
+    public static function formatText(string $text): string
+    {
+        $text = trim($text);
+
+        return Textformat::istHtml($text) ? Textformat::bereinigen($text) : $text;
+    }
 
     /** Fester Text eines Bausteins: eigener Text oder der Standard. */
     public static function text(WebseiteBlock $b, string $schluessel): string
@@ -122,6 +230,7 @@ class Bausteine
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
             'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
             'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal'],
+            'team' => ['titel' => '', 'spalten' => 4, 'form' => 'quadrat', 'personen' => []],
             'faq' => ['titel' => '', 'eintraege' => []],
             'abstand' => ['groesse' => 'mittel', 'linie' => false],
             default => [],
@@ -140,8 +249,8 @@ class Bausteine
         $bild = ['bild' => WebseiteBild::REGELN, 'bild_entfernen' => ['nullable', 'boolean']];
 
         return match ($typ) {
-            'titel' => ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:3000'], 'daten.gross' => ['nullable', 'boolean']],
-            'text' => $titel + ['daten.text' => ['nullable', 'string', 'max:20000'], 'daten.akzent' => ['nullable', 'boolean']],
+            'titel' => ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:30000'], 'daten.gross' => ['nullable', 'boolean']],
+            'text' => $titel + ['daten.text' => ['nullable', 'string', 'max:100000'], 'daten.akzent' => ['nullable', 'boolean']],
             'bild' => $bild + ['daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])], 'daten.link' => self::LINK],
             'galerie' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
                 'daten.bilder.*.pos' => ['nullable', 'integer', 'min:0', 'max:9999'], 'daten.bilder.*.entfernen' => ['nullable', 'boolean'],
@@ -165,11 +274,16 @@ class Bausteine
             'countdown' => $titel + ['daten.ziel' => ['required', Rule::in(['naechstes', 'datum'])], 'daten.datum' => ['nullable', 'date', 'required_if:daten.ziel,datum'], 'daten.zeit' => ['nullable', 'date_format:H:i'],
                 'daten.unterzeile_art' => ['nullable', Rule::in(['auto', 'eigen', 'keine'])], 'daten.unterzeile' => ['nullable', 'string', 'max:200']],
             'sponsoren' => $titel + ['daten.anzeige' => ['required', Rule::in(['gross', 'band'])]],
-            'kontakt' => $titel + ['daten.text' => ['nullable', 'string', 'max:5000'], 'daten.email' => ['nullable', 'email', 'max:150'], 'daten.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/']],
-            'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:5000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
+            'kontakt' => $titel + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.email' => ['nullable', 'email', 'max:150'], 'daten.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/']],
+            'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
-            'faq' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:40'], 'daten.eintraege.*.frage' => ['nullable', 'string', 'max:200', 'required_with:daten.eintraege.*.antwort'], 'daten.eintraege.*.antwort' => ['nullable', 'string', 'max:3000']],
+            'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])],
+                'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
+                'daten.personen.*.text' => ['nullable', 'string', 'max:500'], 'daten.personen.*.email' => ['nullable', 'email', 'max:150'],
+                'daten.personen.*.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/'], 'daten.personen.*.bild' => ['nullable', 'string', 'max:200'],
+                'daten.personen.*.bild_entfernen' => ['nullable', 'boolean'], 'personen_bild' => ['nullable', 'array'], 'personen_bild.*' => array_slice(WebseiteBild::REGELN, 1)],
+            'faq' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:40'], 'daten.eintraege.*.frage' => ['nullable', 'string', 'max:200', 'required_with:daten.eintraege.*.antwort'], 'daten.eintraege.*.antwort' => ['nullable', 'string', 'max:30000']],
             'abstand' => ['daten.groesse' => ['required', Rule::in(['klein', 'mittel', 'gross'])], 'daten.linie' => ['nullable', 'boolean']],
             default => [],
         };
@@ -220,6 +334,11 @@ class Bausteine
         'neue_dateien.*.uploaded' => 'Eine Datei ist zu gross für den Server.',
         'daten.telefon.regex' => 'Die Telefonnummer darf nur Ziffern, Leerzeichen und + enthalten.',
         'daten.datum.required_if' => 'Bitte ein Datum wählen.',
+        'daten.personen.*.email.email' => 'Bitte bei jeder Person eine gültige E-Mail-Adresse eingeben.',
+        'daten.personen.*.telefon.regex' => 'Die Telefonnummer darf nur Ziffern, Leerzeichen und + enthalten.',
+        'personen_bild.*.mimes' => 'Fotos müssen JPG-, PNG- oder WebP-Bilder sein.',
+        'personen_bild.*.max' => 'Ein Foto ist grösser als 12 MB.',
+        'personen_bild.*.uploaded' => 'Ein Foto ist zu gross für den Server.',
     ];
 
     /** Geprueftes Formular in die gespeicherten Daten eines Bausteins uebersetzen (inkl. Bilder). */
@@ -241,7 +360,7 @@ class Bausteine
                 $d[$k] = $bool($k);
             }
         }
-        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art'] as $k) {
+        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form'] as $k) {
             if (array_key_exists($k, $d) && isset($neu[$k])) {
                 $d[$k] = (string) $neu[$k];
             }
@@ -250,6 +369,11 @@ class Bausteine
             if (array_key_exists($k, $d)) {
                 $d[$k] = $text($k) === '' ? '' : (string) round((float) $text($k), 6);
             }
+        }
+
+        // Texte aus dem Editor: nur erlaubtes HTML speichern
+        if (in_array($block->typ, ['titel', 'text', 'spalten', 'kontakt'], true)) {
+            $d['text'] = self::formatText($d['text']);
         }
 
         if (isset(self::TEXTE[$block->typ]) && array_key_exists('texte', $neu)) {
@@ -313,8 +437,33 @@ class Bausteine
                 $namen = (array) ($neu['namen'] ?? []);
                 $d['namen'] = collect($ids)->mapWithKeys(fn ($i) => [(string) $i => trim((string) ($namen[$i] ?? $namen[(string) $i] ?? ''))])->filter()->all();
                 break;
+            case 'team':
+                $d['spalten'] = (int) ($neu['spalten'] ?? 4);
+                $alteBilder = collect((array) ($alt['personen'] ?? []))->pluck('bild')->filter()->values()->all();
+                $personen = [];
+                foreach ((array) ($neu['personen'] ?? []) as $i => $p) {
+                    $bild = in_array($p['bild'] ?? null, $alteBilder, true) ? $p['bild'] : null; // nur eigene, bestehende Bilder
+                    if (filter_var($p['bild_entfernen'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                        $bild = null;
+                    }
+                    if ($datei = $request->file('personen_bild.'.$i)) {
+                        $bild = WebseiteBild::speichern($datei);
+                    }
+                    $person = ['name' => trim((string) ($p['name'] ?? '')), 'rolle' => trim((string) ($p['rolle'] ?? '')), 'text' => trim((string) ($p['text'] ?? '')),
+                        'email' => trim((string) ($p['email'] ?? '')), 'telefon' => trim((string) ($p['telefon'] ?? '')), 'bild' => $bild];
+                    if ($person['name'] !== '' || $person['rolle'] !== '' || $bild) {
+                        $personen[] = $person;
+                    }
+                }
+                $d['personen'] = array_slice($personen, 0, 60);
+                // Nicht mehr gebrauchte Fotos loeschen
+                $genutzt = collect($d['personen'])->pluck('bild')->filter()->all();
+                foreach (array_diff($alteBilder, $genutzt) as $weg) {
+                    WebseiteBild::loeschen($weg);
+                }
+                break;
             case 'faq':
-                $d['eintraege'] = collect((array) ($neu['eintraege'] ?? []))->map(fn ($e) => ['frage' => trim((string) ($e['frage'] ?? '')), 'antwort' => trim((string) ($e['antwort'] ?? ''))])
+                $d['eintraege'] = collect((array) ($neu['eintraege'] ?? []))->map(fn ($e) => ['frage' => trim((string) ($e['frage'] ?? '')), 'antwort' => self::formatText((string) ($e['antwort'] ?? ''))])
                     ->filter(fn ($e) => $e['frage'] !== '')->take(40)->values()->all();
                 break;
             case 'video':
@@ -498,7 +647,7 @@ class Bausteine
         $t = fn ($k) => trim((string) $b->wert($k));
         $s = match ($b->typ) {
             'titel' => $t('titel') ?: 'Name der Seite',
-            'text' => $t('titel') ?: $t('text'),
+            'text' => $t('titel') ?: Textformat::nurText($t('text')),
             'bild' => $b->wert('bild') ? ($t('text') ?: 'Bild') : 'Noch kein Bild',
             'galerie' => count((array) $b->wert('bilder', [])).' Bilder',
             'video' => ($v = self::video($t('url'))) ? $v['anbieter'].' '.$v['id'] : 'Noch kein Video',
@@ -510,8 +659,9 @@ class Bausteine
             'turniere' => ['kommende' => 'Kommende Turniere', 'beide' => 'Kommende und Resultate', 'resultate' => 'Resultate'][$b->wert('anzeige')] ?? '',
             'countdown' => $b->wert('ziel') === 'datum' ? (string) $t('datum') : 'Bis zum nächsten Turnier',
             'sponsoren' => $b->wert('anzeige') === 'gross' ? 'Hauptsponsor gross, weitere im Raster' : 'Logo-Band',
-            'kontakt' => $t('email') ?: $t('text'),
-            'spalten', 'hero' => $t('titel') ?: $t('text'),
+            'kontakt' => $t('email') ?: Textformat::nurText($t('text')),
+            'spalten', 'hero' => $t('titel') ?: Textformat::nurText($t('text')),
+            'team' => ($n = count((array) $b->wert('personen', []))) ? $n.' '.($n === 1 ? 'Person' : 'Personen').': '.collect((array) $b->wert('personen', []))->pluck('name')->filter()->implode(', ') : 'Noch keine Personen',
             'faq' => count((array) $b->wert('eintraege', [])).' Fragen',
             'abstand' => ucfirst((string) $b->wert('groesse')).($b->wert('linie') ? ' mit Linie' : ''),
             default => '',

@@ -3,15 +3,14 @@
     $id = 'b'.$b->id.'_'.str_replace(['.', '[', ']'], '_', $k);
     $wert = $alt ? old('daten.'.$k) : $b->wert($k);
     $art = $art ?? 'text';
-    // Texte mit Formatierung bekommen eine kleine Werkzeugleiste (Link, Knopf, Zwischentitel, Aufzaehlung)
-    $mitFormat = $art === 'textarea' && isset($hilfe) && str_contains($hilfe, \App\Support\Textformat::HILFE);
+    // Texte mit Formatierung bekommen den Editor wie in Word
+    $mitFormat = ! empty($editor);
 @endphp
 <div class="{{ $klasse ?? '' }}">
-    <label class="feld-label" for="{{ $id }}">{{ $label }}</label>
+    <label class="feld-label" @if ($mitFormat) x-on:click="document.querySelector('#{{ $id }} .ProseMirror')?.focus()" @else for="{{ $id }}" @endif>{{ $label }}</label>
     @if ($mitFormat)
-        @include('admin.bausteine._werkzeuge', ['ziel' => $id])
-    @endif
-    @if ($art === 'textarea')
+        @include('admin.bausteine._editor', ['id' => $id, 'name' => 'daten['.$k.']', 'html' => \App\Support\Textformat::fuerEditor($wert), 'hoehe' => max(5, ($zeilen ?? 5) * 1.4)])
+    @elseif ($art === 'textarea')
         <textarea id="{{ $id }}" name="daten[{{ $k }}]" rows="{{ $zeilen ?? 5 }}" class="feld font-normal" @isset($max) maxlength="{{ $max }}" @endisset @isset($platzhalter) placeholder="{{ $platzhalter }}" @endisset>{{ $wert }}</textarea>
     @else
         <input id="{{ $id }}" type="{{ $art }}" name="daten[{{ $k }}]" value="{{ $wert }}" class="feld" @isset($max) maxlength="{{ $max }}" @endisset @isset($platzhalter) placeholder="{{ $platzhalter }}" @endisset @if ($art === 'number') step="any" @endif @if (! empty($liste)) list="webseite-links" @endif>

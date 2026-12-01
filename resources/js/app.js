@@ -5,7 +5,7 @@ import { diagramm } from './diagramme';
 import { pushVerwaltung } from './push';
 import './datum';
 import { vorschauStore } from './vorschau';
-import { textWerkzeug } from './textwerkzeug';
+import { texteditor } from './texteditor';
 import './dateigrenze';
 
 window.Alpine = Alpine;
@@ -255,7 +255,7 @@ Alpine.data('neuigkeit', (url) => ({
 }));
 
 Alpine.data('pushVerwaltung', pushVerwaltung);
-Alpine.data('textWerkzeug', textWerkzeug);
+Alpine.data('texteditor', texteditor);
 
 
 Alpine.start();

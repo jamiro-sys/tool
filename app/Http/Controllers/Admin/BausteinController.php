@@ -56,9 +56,13 @@ class BausteinController extends Controller
         $eingabe = $request->validate(Bausteine::regeln($block->typ) + [
             'hintergrund' => ['nullable', Rule::in(array_keys(Bausteine::HINTERGRUENDE))],
             'breite' => ['nullable', Rule::in(array_keys(Bausteine::BREITEN))],
-        ], Bausteine::MELDUNGEN);
+        ] + Bausteine::stilRegeln(), Bausteine::MELDUNGEN + ['stil.*.regex' => 'Bitte eine Farbe wählen.']);
 
-        $block->daten = Bausteine::daten($block, $eingabe, $request);
+        $daten = Bausteine::daten($block, $eingabe, $request);
+        if ($request->has('stil')) {
+            $daten['stil'] = Bausteine::stilAusEingabe((array) ($eingabe['stil'] ?? []));
+        }
+        $block->daten = $daten;
         $block->hintergrund = $eingabe['hintergrund'] ?? $block->hintergrund;
         $block->breite = $eingabe['breite'] ?? $block->breite;
         $block->save();

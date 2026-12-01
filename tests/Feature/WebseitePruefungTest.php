@@ -196,4 +196,69 @@ class WebseitePruefungTest extends OkTestCase
         auth()->logout();
         $this->get('/infos')->assertSee('Sponsoren gesucht QQ')->assertSee('Kontakt bald QQ')->assertSee('Termine folgen QQ');
     }
+
+    public function test_editor_html_wird_bereinigt_und_formatiert_angezeigt(): void
+    {
+        $t = $this->block('infos', 'text');
+        $html = '<h2 style="text-align: center">Gross QQ</h2><p style="text-align: center"><span style="color: #B8161C; font-size: 32px; position: fixed">Rot QQ</span> <strong>fett</strong><script>alert(1)</script>'
+            .'<a href="javascript:alert(1)">böse</a> <a href="/infos#anfahrt" class="knopf-nacht" onclick="x">Knopf QQ</a></p><ol><li><p>Eins</p></li></ol><img src=x onerror=alert(1)>';
+        $this->speichern($t, ['titel' => '', 'text' => $html])->assertSessionHasNoErrors();
+        $gespeichert = $t->fresh()->wert('text');
+        $this->assertStringNotContainsString('script', $gespeichert);
+        $this->assertStringNotContainsString('javascript', $gespeichert);
+        $this->assertStringNotContainsString('onclick', $gespeichert);
+        $this->assertStringNotContainsString('<img', $gespeichert);
+        $this->assertStringNotContainsString('position', $gespeichert);
+        auth()->logout();
+        $seite = $this->get('/infos')->assertOk()->getContent();
+        $this->assertStringContainsString('<h2 style="text-align: center">Gross QQ</h2>', $seite);
+        $this->assertStringContainsString('<span style="color: #b8161c; font-size: 32px">Rot QQ</span>', $seite);
+        $this->assertStringContainsString('<a href="/infos#anfahrt" class="knopf-nacht">Knopf QQ</a>', $seite);
+        $this->assertStringContainsString('<ol><li><p>Eins</p></li></ol>', $seite);
+        // Alte Texte mit Kurzzeichen erscheinen im Editor als HTML
+        $this->assertStringContainsString('<h3>Titel</h3>', Textformat::fuerEditor("## Titel\n- Punkt"));
+        $this->assertSame('Titel Punkt', Textformat::nurText('<h3>Titel</h3><ul><li>Punkt</li></ul>'));
+    }
+
+    public function test_gestaltung_je_baustein(): void
+    {
+        $t = $this->block('infos', 'text');
+        $this->speichern($t, ['titel' => 'Gestaltet QQ', 'text' => 'Hallo'], ['hintergrund' => 'eigen', 'stil' => ['hg_farbe' => '#0a3d2c', 'titelfarbe' => '#F5D000', 'textfarbe' => '',
+            'titelgroesse' => 'riesig', 'ausrichtung' => 'mitte', 'abstand_oben' => 'viel', 'innen' => 'gross']])->assertSessionHasNoErrors();
+        $this->assertEquals(['hg_farbe' => '#0A3D2C', 'titelfarbe' => '#F5D000', 'titelgroesse' => 'riesig', 'ausrichtung' => 'mitte', 'abstand_oben' => 'viel', 'innen' => 'gross'], $t->fresh()->wert('stil'));
+        $this->speichern($t, ['titel' => 'X', 'text' => 'Y'], ['stil' => ['hg_farbe' => 'red;background:url(x)', 'ausrichtung' => 'irgendwo']])->assertSessionHasErrors(['stil.hg_farbe', 'stil.ausrichtung']);
+        auth()->logout();
+        $html = $this->get('/infos')->getContent();
+        // Dunkle eigene Farbe: weisse Schrift
+        $this->assertMatchesRegularExpression('/id="baustein-'.$t->id.'"[^>]*class="[^"]*flaeche-nacht[^"]*gst-titelfarbe gst-titel-riesig gst-mitte[^"]*"[^>]*style="background-color: #0A3D2C; padding: 3.5rem; margin-top: 5rem; --gst-titel: #F5D000"/', $html);
+    }
+
+    public function test_team_mit_fotos(): void
+    {
+        Storage::fake('local');
+        $b = $this->block('infos', 'team');
+        $this->speichern($b, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'quadrat', 'personen' => [['name' => 'Anna QQ', 'rolle' => 'Präsidentin', 'telefon' => '+41 71 000 00 00'], ['name' => 'Ben QQ', 'rolle' => 'Finanzen']]],
+            ['personen_bild' => [0 => UploadedFile::fake()->image('a.jpg', 200, 200), 1 => UploadedFile::fake()->image('b.png', 200, 200)]])->assertSessionHasNoErrors();
+        $p = $b->fresh()->wert('personen');
+        $this->assertCount(2, $p);
+        [$fotoA, $fotoB] = [$p[0]['bild'], $p[1]['bild']];
+        Storage::disk('local')->assertExists($fotoA);
+        // Umsortieren, Foto von Ben entfernen, fremden Pfad ablehnen
+        $this->speichern($b, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'quadrat', 'personen' => [
+            ['name' => 'Ben QQ', 'rolle' => 'Finanzen', 'bild' => $fotoB, 'bild_entfernen' => 1],
+            ['name' => 'Anna QQ', 'rolle' => 'Präsidentin', 'telefon' => '+41 71 000 00 00', 'bild' => $fotoA],
+            ['name' => 'Cleo QQ', 'rolle' => 'Helfer', 'bild' => 'webseite/fremd.jpg'],
+        ]])->assertSessionHasNoErrors();
+        $p = $b->fresh()->wert('personen');
+        $this->assertSame(['Ben QQ', 'Anna QQ', 'Cleo QQ'], array_column($p, 'name'));
+        $this->assertNull($p[0]['bild']);
+        $this->assertSame($fotoA, $p[1]['bild']);
+        $this->assertNull($p[2]['bild']);
+        Storage::disk('local')->assertMissing($fotoB);
+        auth()->logout();
+        $this->get('/infos')->assertSee('Unser OK')->assertSee('Anna QQ')->assertSee('Präsidentin')->assertSee('tel:+41710000000', false)->assertSee('data-team', false);
+        // Loeschen raeumt die Fotos auf
+        $this->actingAs($this->admin())->delete(route('admin.webseite.block.loeschen', $b));
+        Storage::disk('local')->assertMissing($fotoA);
+    }
 }
