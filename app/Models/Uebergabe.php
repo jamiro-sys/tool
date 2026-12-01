@@ -18,7 +18,7 @@ class Uebergabe extends Model
 
     public const STANDARD_CHECKLISTE = [
         'Ressort-Steckbrief gemeinsam durchgehen und aktualisieren',
-        'Alle Vorlagen haben eine verständliche Anleitung',
+        'Alle Aufgaben haben eine verständliche Anleitung',
         'Offene Aufgaben des laufenden Turniers neu zuteilen',
         'Kontakte informieren und neue Ansprechperson vorstellen',
         'Zugänge, Schlüssel und Unterlagen übergeben',

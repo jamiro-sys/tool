@@ -2,22 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Aktivitaet;
 use App\Models\Ausgabe;
 use App\Models\Turnier;
+use App\Services\Uebernahme;
 use App\Support\Saison;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Neue Saison planen: Daten aller Turnierarten einer Saison auf einmal waehlen,
- * danach fuehrt der bestehende Turnier-Assistent nacheinander durch die Turniere.
+ * Neue Saison planen: Daten aller Turnierarten einer Saison auf einmal waehlen. Die Turniere entstehen sofort,
+ * danach uebernimmt jedes Ressort seine Aufgaben aus der letzten Saison (Saison-Uebernahme).
  */
 class SaisonController extends Controller
 {
-    public const SESSION = 'saison_plan';
-
     public function create(Request $request)
     {
         Gate::authorize('ausgaben-verwalten');
@@ -48,7 +49,7 @@ class SaisonController extends Controller
         return view('saison.create', ['saison' => $saison, 'zeilen' => $zeilen]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, Uebernahme $uebernahme)
     {
         Gate::authorize('ausgaben-verwalten');
         $daten = $request->validate([
@@ -105,41 +106,26 @@ class SaisonController extends Controller
         }
 
         usort($plan, fn ($a, $b) => strcmp($a['datum_von'], $b['datum_von']));
-        $request->session()->put(self::SESSION, ['saison' => $saison, 'plan' => $plan, 'erstellt' => []]);
+        $neu = DB::transaction(fn () => collect($plan)->map(function ($z) use ($saison) {
+            $turnier = Turnier::find($z['turnier_id']);
+            $ausgabe = Ausgabe::create([
+                'turnier_id' => $turnier->id,
+                'halle_id' => $turnier->halle_id,
+                'saison' => $saison,
+                'titel' => $turnier->name.' '.$saison,
+                'datum_von' => $z['datum_von'],
+                'datum_bis' => $z['datum_bis'],
+                'status' => 'planung',
+            ]);
+            Aktivitaet::protokolliere('ausgabe.erstellt', 'Turnier erstellt: '.$ausgabe->titel, $ausgabe);
 
-        return redirect()->to(self::naechsterSchritt($request));
-    }
+            return $ausgabe;
+        }));
 
-    /** Abbrechen: Plan verwerfen, bereits erstellte Turniere bleiben. */
-    public function abbrechen(Request $request)
-    {
-        Gate::authorize('ausgaben-verwalten');
-        $request->session()->forget(self::SESSION);
+        $uebernahme->benachrichtigen($saison, $request->user());
+        $vorher = Saison::vorherige($saison);
 
-        return redirect()->route('ausgaben.index')->with('erfolg', 'Saisonplanung beendet. Fehlende Turniere kannst du jederzeit einzeln anlegen.');
-    }
-
-    /** Adresse des Assistenten fuer das naechste noch nicht erstellte Turnier des Plans, sonst null. */
-    public static function naechsterSchritt(Request $request): ?string
-    {
-        $p = $request->session()->get(self::SESSION);
-        if (! $p) {
-            return null;
-        }
-        $offen = collect($p['plan'])->first(fn ($z) => ! in_array($z['turnier_id'], $p['erstellt'], true));
-
-        return $offen ? route('ausgaben.create', ['turnier_id' => $offen['turnier_id'], 'datum_von' => $offen['datum_von'], 'datum_bis' => $offen['datum_bis'], 'saison' => $p['saison']]) : null;
-    }
-
-    /** Fuer die Kopfzeile im Assistenten: [Saison, Nummer, Anzahl] oder null, wenn kein Saison-Plan zu diesem Turnier passt. */
-    public static function schritt(Request $request, ?int $turnierId): ?array
-    {
-        $p = $request->session()->get(self::SESSION);
-        if (! $p || ! $turnierId) {
-            return null;
-        }
-        $index = collect($p['plan'])->search(fn ($z) => $z['turnier_id'] === $turnierId);
-
-        return $index === false ? null : [$p['saison'], $index + 1, count($p['plan'])];
+        return redirect()->route('uebernahme.index', Saison::slug($saison))->with('erfolg', 'Saison '.$saison.' eröffnet: '.$neu->pluck('titel')->implode(', ').'.'
+            .($vorher ? ' Jetzt wählt jedes Ressort, welche Aufgaben aus der Saison '.$vorher.' wieder kommen.' : ''));
     }
 }

@@ -8,7 +8,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Keine vorbefuellten Inhalte im echten Tool: Ressorts, Turnierarten, Hallen und Jahresplan legt das OK selbst an.
+        // Keine vorbefuellten Inhalte im echten Tool: Ressorts, Turnierarten, Hallen und Aufgaben legt das OK selbst an.
         // Beispieldaten nur fuer die lokale Entwicklung.
         if (app()->environment('local')) {
             $this->call(GrundSeeder::class);

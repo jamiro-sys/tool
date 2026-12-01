@@ -15,7 +15,7 @@ class RessortController extends Controller
 {
     public function index()
     {
-        $ressorts = Ressort::with(['mitglieder', 'vorlagen', 'kontakte', 'wissen'])->orderBy('sortierung')->get();
+        $ressorts = Ressort::with(['mitglieder', 'kontakte', 'wissen'])->orderBy('sortierung')->get();
         $ausgabe = Ausgabe::gewaehlt();
         $fortschritt = $ausgabe ? StartController::ressortFortschritt($ausgabe)->keyBy(fn ($e) => $e['ressort']->id) : collect();
 
@@ -25,7 +25,7 @@ class RessortController extends Controller
     public function show(Request $request, Ressort $ressort)
     {
         $tab = in_array($request->query('tab'), ['uebersicht', 'auftrag', 'personen', 'aufgaben', 'jahreslauf', 'kontakte', 'wissen', 'material', 'dateien', 'erkenntnisse'], true) ? $request->query('tab') : 'uebersicht';
-        $ressort->load(['mitglieder', 'vorlagen.turniere', 'kontakte', 'dokumente.user', 'dokumente.ordner', 'wissen.user', 'uebergaben.von', 'uebergaben.an', 'material.einsaetze']);
+        $ressort->load(['mitglieder', 'kontakte', 'dokumente.user', 'dokumente.ordner', 'wissen.user', 'uebergaben.von', 'uebergaben.an', 'material.einsaetze']);
         $ausgabe = Ausgabe::gewaehlt();
 
         $offen = $ausgabe ? $ressort->aufgaben()->with(['verantwortlich', 'ausgabe.turnier'])->offen()
@@ -33,9 +33,12 @@ class RessortController extends Controller
                 ->orWhere(fn ($w) => $w->where('saison_aufgabe', true)->whereHas('ausgabe', fn ($x) => $x->where('saison', $ausgabe->saison))))
             ->orderByRaw('faellig_am is null')->orderBy('faellig_am')->get() : collect();
 
-        // Jahreskalender: Vorlagen nach Monaten vor dem Turnier
-        $kalender = $ressort->vorlagen->where('aktiv', true)->sortByDesc('tage_vorher')->groupBy(function ($v) {
-            $t = $v->tage_vorher;
+        // Jahreslauf: Aufgaben der neuesten Saison nach Abstand zum Turnier
+        $kalender = $ressort->saisonAufgaben()->sortByDesc(fn ($a) => $a->tage_vorher ?? PHP_INT_MIN)->groupBy(function ($a) {
+            $t = $a->tage_vorher;
+            if ($t === null) {
+                return 'Ohne Abstand zum Turnier';
+            }
 
             return match (true) {
                 $t > 120 => 'Mehr als 4 Monate vorher',
@@ -53,7 +56,7 @@ class RessortController extends Controller
             ->map(fn ($g) => ['geplant' => round($g->sum('aufwand_geplant'), 1), 'effektiv' => round($g->sum('aufwand_effektiv'), 1), 'datum' => $g->first()->ausgabe->datum_von])
             ->sortBy('datum')->take(-8);
 
-        $erkenntnisse = $ressort->erkenntnisse()->with('user', 'ausgabe', 'vorlage')->latest()->limit(20)->get();
+        $erkenntnisse = $ressort->erkenntnisse()->with('user', 'ausgabe')->latest()->limit(20)->get();
 
         return view('ressorts.show', [
             'ressorts' => Ressort::orderBy('sortierung')->orderBy('name')->get(),
@@ -74,8 +77,8 @@ class RessortController extends Controller
 
     public function dossier(Ressort $ressort)
     {
-        $ressort->load(['mitglieder', 'vorlagen' => fn ($q) => $q->where('aktiv', true)->orderByDesc('tage_vorher'), 'vorlagen.turniere', 'kontakte', 'dokumente', 'wissen']);
-        $erkenntnisse = $ressort->erkenntnisse()->with('ausgabe', 'vorlage')->latest()->limit(40)->get();
+        $ressort->load(['mitglieder', 'kontakte', 'dokumente', 'wissen']);
+        $erkenntnisse = $ressort->erkenntnisse()->with('ausgabe')->latest()->limit(40)->get();
         $offen = Aufgabe::where('ressort_id', $ressort->id)->offen()->whereHas('ausgabe', fn ($q) => $q->where('status', '!=', 'abgeschlossen'))->with('ausgabe', 'verantwortlich')->orderBy('faellig_am')->get();
 
         return view('ressorts.dossier', compact('ressort', 'erkenntnisse', 'offen'));

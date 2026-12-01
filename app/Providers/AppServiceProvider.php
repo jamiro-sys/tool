@@ -64,8 +64,6 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('ressort-mitarbeiten', fn (User $user, Ressort $ressort) => ! $user->istLesend() && $user->gehoertZuRessort($ressort));
 
-        Gate::define('vorlagen-verwalten', fn (User $user) => $user->ressorts->contains(fn ($r) => $r->pivot->rolle === 'leitung'));
-
         Gate::define('ausgaben-verwalten', fn (User $user) => false);
 
         Gate::define('aufgabe-bearbeiten', function (User $user, Aufgabe $aufgabe) {
@@ -83,9 +81,5 @@ class AppServiceProvider extends ServiceProvider
         // Loeschen: Ressortleitung und Admin, dazu die verantwortliche Person ihre eigenen Aufgaben
         Gate::define('aufgabe-loeschen', fn (User $user, Aufgabe $aufgabe) => ! $user->istLesend()
             && ($user->leitetRessort($aufgabe->ressort_id) || $aufgabe->verantwortlich_id === $user->id));
-
-        // Jahresplan ueber die Aufgabe aendern (Wie oft?, Auch im Jahresplan): Leitung und Admin, dazu wer die Aufgabe selbst macht
-        Gate::define('aufgabe-jahresplan', fn (User $user, Aufgabe $aufgabe) => ! $user->istLesend()
-            && ($user->leitetRessort($aufgabe->ressort_id) || $aufgabe->verantwortlich_id === $user->id || $aufgabe->begleitung_id === $user->id));
     }
 }

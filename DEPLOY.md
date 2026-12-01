@@ -113,7 +113,7 @@ php artisan key:generate --force
 php artisan ok:admin deine@adresse.ch "Vorname Nachname"
 ```
 
-`key:generate` schreibt in `shared/.env`. Das Tool startet leer: Ressorts, Turnierarten, Hallen und den Jahresplan legt das OK selbst an (Admin > Einstellungen, Ressorts, Jahresplan). `ok:admin` gibt einen Einladungslink aus, über den du dein Passwort setzt.
+`key:generate` schreibt in `shared/.env`. Das Tool startet leer: Ressorts, Turnierarten, Hallen und Aufgaben legt das OK selbst an (Admin > Einstellungen, Ressorts, Turniere). Ab der zweiten Saison übernimmt jedes Ressort seine Aufgaben aus der letzten Saison. `ok:admin` gibt einen Einladungslink aus, über den du dein Passwort setzt.
 
 ## 5. Cronjob
 

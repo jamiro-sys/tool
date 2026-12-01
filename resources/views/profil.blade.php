@@ -24,7 +24,7 @@
         <aside class="space-y-6">
             <section class="karte p-4">
                 <p class="titel text-sm">Ansicht</p>
-                <p class="mt-1 text-xs text-beton">Einfach: Fokus auf deine Aufgaben. Experte: Dashboards, Jahresplan, Auswertungen und Tastenkürzel.</p>
+                <p class="mt-1 text-xs text-beton">Einfach: Fokus auf deine Aufgaben. Experte: Dashboards, Auswertungen und Tastenkürzel.</p>
                 <form method="POST" action="{{ route('profil.ansicht') }}" class="mt-3 grid grid-cols-2 gap-2">@csrf
                     <button name="ansicht" value="einfach" class="knopf {{ $user->istExperte() ? 'border border-nacht/20' : 'bg-nacht text-white' }}">Einfach</button>
                     <button name="ansicht" value="experte" class="knopf {{ $user->istExperte() ? 'bg-nacht text-white' : 'border border-nacht/20' }}">Experte</button>

@@ -16,7 +16,7 @@ class Inhalte
     public const TABELLEN = [
         'notifications', 'webseite_seite_dokument', 'webseite_seiten', 'sponsoren', 'auswahllisten', 'verknuepfungen', 'kennzahlen', 'kassen', 'einkauf_posten', 'produkte', 'material_einsatz', 'material', 'versandprotokoll', 'rundmeldungen', 'aktivitaeten',
         'uebergaben', 'wissen', 'dokumente', 'ordner', 'kontakte', 'erkenntnisse', 'kommentare',
-        'aufgaben', 'vorlage_versionen', 'turnier_vorlage', 'vorlagen', 'ausgaben', 'turniere', 'hallen',
+        'saison_uebernahmen', 'aufgaben', 'vorlage_versionen', 'turnier_vorlage', 'vorlagen', 'ausgaben', 'turniere', 'hallen',
         'ressort_user', 'ressorts',
     ];
 

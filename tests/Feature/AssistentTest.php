@@ -7,7 +7,6 @@ use App\Models\Ausgabe;
 use App\Models\Einstellung;
 use App\Models\Ressort;
 use App\Models\Turnier;
-use App\Models\Vorlage;
 use App\Services\AufgabenAssistent;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -48,7 +47,7 @@ class AssistentTest extends OkTestCase
 
     private function aufgabe(array $werte): array
     {
-        return $werte + ['beschreibung' => null, 'ressort' => null, 'wann' => 'ohne', 'abstand_tage' => null, 'aufwand_minuten' => null, 'prioritaet' => 'normal', 'jedes_jahr' => true, 'turnierarten' => [], 'checkliste' => []];
+        return $werte + ['beschreibung' => null, 'ressort' => null, 'wann' => 'ohne', 'abstand_tage' => null, 'aufwand_minuten' => null, 'prioritaet' => 'normal', 'pro_saison' => false, 'checkliste' => []];
     }
 
     public function test_schluessel_nur_admin_und_verschluesselt(): void
@@ -71,83 +70,62 @@ class AssistentTest extends OkTestCase
 
     public function test_ohne_schluessel_hinweis_statt_formular(): void
     {
+        Ausgabe::create(['turnier_id' => Turnier::first()->id, 'saison' => '2026/27', 'titel' => 'Cup QQ', 'datum_von' => today()->addDays(40), 'status' => 'planung']);
         $admin = $this->person('admin');
-        $this->actingAs($admin)->get(route('vorlagen.index'))->assertSee('Mit Claude erfassen')->assertSee('noch nicht eingerichtet');
-        $this->actingAs($admin)->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'text' => 'x'])->assertStatus(503);
+        $r = Ressort::where('kuerzel', 'FIN')->first();
+        $this->actingAs($admin)->get(route('ressorts.show', [$r, 'tab' => 'aufgaben']))->assertSee('Mit Claude erfassen')->assertSee('noch nicht eingerichtet');
+        $this->actingAs($admin)->post(route('assistent.vorschlag'), ['ressort_id' => $r->id, 'text' => 'x'])->assertStatus(503);
     }
 
-    public function test_jahresplan_vorschlaege_pruefen_und_uebernehmen(): void
-    {
-        $admin = $this->person('admin');
-        $r = Ressort::where('kuerzel', 'INF')->first();
-        $feb = Turnier::where('kurz', 'FEB')->first();
-        $fake = $this->fake(['hinweis' => 'Bei «Flyer» war kein Zeitpunkt genannt.', 'aufgaben' => [
-            $this->aufgabe(['titel' => 'Halle reservieren QQ', 'ressort' => 'Infrastruktur', 'wann' => 'vor', 'abstand_tage' => 300, 'aufwand_minuten' => 90, 'prioritaet' => 'hoch']),
-            $this->aufgabe(['titel' => 'Abrechnung QQ', 'ressort' => 'FIN', 'wann' => 'nach', 'abstand_tage' => 14, 'turnierarten' => ['Hallencup Februar'], 'checkliste' => ['Belege sammeln']]),
-            $this->aufgabe(['titel' => 'Flyer QQ', 'ressort' => 'Gibt es nicht']),
-        ]]);
-
-        $seite = $this->actingAs($admin)->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'text' => 'Halle 10 Monate vorher ...'])->assertOk();
-        $seite->assertSee('Vorschläge prüfen')->assertSee('Halle reservieren QQ')->assertSee('Bei «Flyer» war kein Zeitpunkt genannt.')->assertSee('Ressort bitte wählen');
-        $this->assertStringContainsString('Infrastruktur (Kürzel INF)', $fake->system);
-        $this->assertStringContainsString('Hallencup Februar', $fake->system);
-
-        $this->actingAs($admin)->post(route('assistent.uebernehmen'), ['art' => 'jahresplan', 'zeilen' => [
-            ['nehmen' => 1, 'titel' => 'Halle reservieren QQ', 'ressort_id' => $r->id, 'tage_vorher' => 300, 'bezug' => 'beginn', 'aufwand' => 1.5, 'prioritaet' => 'hoch'],
-            ['nehmen' => 1, 'titel' => 'Abrechnung QQ', 'ressort_id' => Ressort::where('kuerzel', 'FIN')->value('id'), 'tage_vorher' => -14, 'bezug' => 'ende', 'turniere' => [$feb->id], 'checkliste' => "Belege sammeln\n"],
-            ['nehmen' => 0, 'titel' => 'Flyer QQ', 'ressort_id' => $r->id],
-        ]])->assertRedirect(route('vorlagen.index'))->assertSessionHas('erfolg', '2 Aufgaben sind im Jahresplan.');
-
-        $halle = Vorlage::where('titel', 'Halle reservieren QQ')->first();
-        $this->assertSame([300, 'beginn', 1.5, 'hoch', '10 Monate vorher'], [$halle->tage_vorher, $halle->bezug, $halle->aufwand_std, $halle->prioritaet, $halle->zeitpunktText()]);
-        $abrechnung = Vorlage::where('titel', 'Abrechnung QQ')->first();
-        $this->assertSame([-14, 'ende', ['Belege sammeln'], [$feb->id]], [$abrechnung->tage_vorher, $abrechnung->bezug, $abrechnung->checkliste, $abrechnung->turniere->pluck('id')->all()]);
-        $this->assertNull(Vorlage::where('titel', 'Flyer QQ')->first());
-    }
-
-    public function test_ressort_aufgaben_mit_dateien_und_jedes_jahr(): void
+    public function test_ressort_aufgaben_mit_dateien_und_ganzer_saison(): void
     {
         $a = Ausgabe::create(['turnier_id' => Turnier::first()->id, 'saison' => '2026/27', 'titel' => 'Cup QQ', 'datum_von' => today()->addDays(40), 'datum_bis' => today()->addDays(41), 'status' => 'planung']);
         $r = Ressort::where('kuerzel', 'FIN')->first();
         $leitung = $this->person('mitglied', 'FIN', 'leitung');
         $fake = $this->fake(['hinweis' => null, 'aufgaben' => [
-            $this->aufgabe(['titel' => 'Stockgeld QQ', 'wann' => 'vor', 'abstand_tage' => 7, 'jedes_jahr' => true]),
-            $this->aufgabe(['titel' => 'Sonderkasse QQ', 'wann' => 'letzter', 'jedes_jahr' => false]),
+            $this->aufgabe(['titel' => 'Stockgeld QQ', 'wann' => 'vor', 'abstand_tage' => 7, 'pro_saison' => true]),
+            $this->aufgabe(['titel' => 'Sonderkasse QQ', 'wann' => 'letzter']),
         ]]);
 
         $this->actingAs($leitung)->get(route('ressorts.show', [$r, 'tab' => 'aufgaben']))->assertSee('modal-assistent', false);
-        $this->actingAs($leitung)->post(route('assistent.vorschlag'), ['art' => 'ressort', 'ressort_id' => $r->id, 'dateien' => [
+        $this->actingAs($leitung)->post(route('assistent.vorschlag'), ['ressort_id' => $r->id, 'dateien' => [
             UploadedFile::fake()->create('liste.pdf', 20, 'application/pdf'), UploadedFile::fake()->image('notiz.png'),
-        ]])->assertOk()->assertSee('Stockgeld QQ')->assertSee('Nur dieses Mal');
+        ]])->assertOk()->assertSee('Stockgeld QQ')->assertSee('Für die ganze Saison')->assertDontSee('Jahresplan')->assertDontSee('Wie oft?');
         $this->assertSame(['document', 'image', 'text'], array_column($fake->gesendet, 'type'));
         $this->assertSame('application/pdf', $fake->gesendet[0]['source']['mediaType']);
 
-        $this->actingAs($leitung)->post(route('assistent.uebernehmen'), ['art' => 'ressort', 'ressort_id' => $r->id, 'zeilen' => [
-            ['nehmen' => 1, 'titel' => 'Stockgeld QQ', 'tage_vorher' => 7, 'bezug' => 'beginn', 'jedes_jahr' => 1],
-            ['nehmen' => 1, 'titel' => 'Sonderkasse QQ', 'tage_vorher' => 0, 'bezug' => 'ende', 'jedes_jahr' => 0],
-        ]])->assertRedirect(route('ressorts.show', [$r, 'tab' => 'aufgaben']));
+        $this->actingAs($leitung)->post(route('assistent.uebernehmen'), ['ressort_id' => $r->id, 'zeilen' => [
+            ['nehmen' => 1, 'titel' => 'Stockgeld QQ', 'tage_vorher' => 7, 'bezug' => 'beginn', 'saison_aufgabe' => 1],
+            ['nehmen' => 1, 'titel' => 'Sonderkasse QQ', 'tage_vorher' => 0, 'bezug' => 'ende', 'saison_aufgabe' => 0],
+            ['nehmen' => 0, 'titel' => 'Weg QQ'],
+        ]])->assertRedirect(route('ressorts.show', [$r, 'tab' => 'aufgaben']))->assertSessionHas('erfolg', '2 Aufgaben erstellt.');
 
         $stock = Aufgabe::where('titel', 'Stockgeld QQ')->first();
         $this->assertSame([$a->id, $r->id, today()->addDays(33)->toDateString()], [$stock->ausgabe_id, $stock->ressort_id, $stock->faellig_am->toDateString()]);
-        $this->assertNotNull($stock->vorlage_id);
+        $this->assertTrue($stock->saison_aufgabe);
+        $this->assertNull($stock->vorlage_id);
         $kasse = Aufgabe::where('titel', 'Sonderkasse QQ')->first();
         $this->assertSame(today()->addDays(41)->toDateString(), $kasse->faellig_am->toDateString());
-        $this->assertNull($kasse->vorlage_id);
+        $this->assertFalse($kasse->saison_aufgabe);
+        $this->assertNull(Aufgabe::where('titel', 'Weg QQ')->first());
+        $this->assertSame(0, \App\Models\Vorlage::count());
     }
 
     public function test_rechte_und_fehler(): void
     {
+        Ausgabe::create(['turnier_id' => Turnier::first()->id, 'saison' => '2026/27', 'titel' => 'Cup QQ', 'datum_von' => today()->addDays(40), 'status' => 'planung']);
+        $fin = Ressort::where('kuerzel', 'FIN')->first();
         $this->fake(['hinweis' => null, 'aufgaben' => []]);
         $m = $this->person('mitglied', 'FIN');
-        $this->actingAs($m)->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'text' => 'x'])->assertForbidden();
-        $this->actingAs($m)->post(route('assistent.vorschlag'), ['art' => 'ressort', 'ressort_id' => Ressort::where('kuerzel', 'SPO')->value('id'), 'text' => 'x'])->assertForbidden();
-        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'text' => 'nichts'])
-            ->assertRedirect(route('vorlagen.index'))->assertSessionHasErrors('assistent');
+        $this->actingAs($m)->post(route('assistent.vorschlag'), ['ressort_id' => Ressort::where('kuerzel', 'SPO')->value('id'), 'text' => 'x'])->assertForbidden();
+        $this->actingAs($m)->post(route('assistent.vorschlag'), ['text' => 'x'])->assertSessionHasErrors('ressort_id');
+        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['ressort_id' => $fin->id, 'text' => 'nichts'])
+            ->assertRedirect(route('ressorts.show', [$fin, 'tab' => 'aufgaben']))->assertSessionHasErrors('assistent');
 
         $this->fake([], new \RuntimeException('Claude hat die Anfrage abgelehnt. Bitte den Text anders formulieren.'));
-        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'text' => 'x'])
+        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['ressort_id' => $fin->id, 'text' => 'x'])
             ->assertSessionHasErrors(['assistent' => 'Claude hat die Anfrage abgelehnt. Bitte den Text anders formulieren.']);
-        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['art' => 'jahresplan', 'dateien' => [UploadedFile::fake()->create('a.docx', 5, 'application/msword')]])
+        $this->actingAs($this->person('admin'))->post(route('assistent.vorschlag'), ['ressort_id' => $fin->id, 'dateien' => [UploadedFile::fake()->create('a.docx', 5, 'application/msword')]])
             ->assertSessionHasErrors('dateien.0');
     }
 

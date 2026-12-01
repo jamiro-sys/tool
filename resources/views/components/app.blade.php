@@ -22,7 +22,7 @@
     $nav = [
         ['start', 'Start', route('start'), 'start', request()->routeIs('start')],
         ['aufgaben', 'Aufgaben', $navAusgabe ? route('aufgaben.index', $navAusgabe) : route('ausgaben.index'), 'aufgaben', request()->routeIs('aufgaben.*')],
-        ['jahresplan', 'Jahresplan', route('vorlagen.index'), 'vorlagen', request()->routeIs('vorlagen.*')],
+        ['saison', 'Neue Saison', route('uebernahme.start'), 'wiederholen', request()->routeIs('uebernahme.*', 'saison.*')],
         ['ausgaben', 'Turniere', route('ausgaben.index'), 'pokal', request()->routeIs('ausgaben.*', 'material.ausgabe')],
         ['ressorts', 'Ressorts', route('ressorts.index'), 'ressorts', request()->routeIs('ressorts.*')],
         ['material', 'Material', route('material.index'), 'kiste', request()->routeIs('material.index', 'material.drucken')],
@@ -66,7 +66,7 @@
                         <div class="flex items-center gap-3 border-b border-nacht/10 px-4">
                             <x-icon name="suche" class="w-5 h-5 text-beton" />
                             <input x-ref="eingabe" x-model="q" x-on:input="tippen()" x-on:keydown.down.prevent="runter()" x-on:keydown.up.prevent="hoch()" x-on:keydown.enter.prevent="waehlen()"
-                                   class="h-14 w-full border-0 text-base focus:outline-none focus:ring-0" placeholder="Aufgaben, Jahresplan, Kontakte, Wissen ...">
+                                   class="h-14 w-full border-0 text-base focus:outline-none focus:ring-0" placeholder="Aufgaben, Ressorts, Kontakte, Wissen ...">
                         </div>
                         <ul class="max-h-[50vh] overflow-y-auto">
                             <template x-for="(t, i) in treffer" :key="t.url + i">
@@ -148,7 +148,6 @@
                     @if (session('erfolg'))
                         <div class="flex items-center gap-3 border-l-4 border-rot bg-white px-4 py-3 text-sm animate-einblenden" x-data="{ s: true }" x-show="s" x-init="setTimeout(() => s = false, 6000)" x-transition>
                             <x-icon name="check" class="w-4 h-4 text-rot shrink-0" /> <span>{{ session('erfolg') }}</span>
-                            @if (session('vorlage_link'))<a href="{{ session('vorlage_link') }}" class="ml-auto label text-rot">Im Jahresplan ansehen</a>@endif
                         </div>
                     @endif
                     @if (session('warnung'))

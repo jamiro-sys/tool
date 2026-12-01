@@ -1,6 +1,6 @@
 <x-app titel="Neue Saison planen">
     <x-seitenkopf titel="Neue Saison planen" ueber="Turniere" :zurueck="route('ausgaben.index')">
-        <x-slot:unter>Daten aller Turniere der Saison wählen. Danach prüfst du nacheinander die Aufgaben aus dem Jahresplan, zuerst das frühere Turnier.</x-slot:unter>
+        <x-slot:unter>Daten aller Turniere der Saison wählen. Die Turniere entstehen sofort. Danach wählt jedes Ressort, welche Aufgaben aus der letzten Saison wieder kommen.</x-slot:unter>
     </x-seitenkopf>
 
     @if ($zeilen->isEmpty())
@@ -61,7 +61,7 @@
 
             <div class="flex justify-end gap-2">
                 <a href="{{ route('ausgaben.index') }}" class="knopf-leise">Abbrechen</a>
-                <button class="knopf-rot">Weiter zu den Aufgaben <x-icon name="pfeil" class="h-4 w-4" /></button>
+                <button class="knopf-rot">Saison eröffnen <x-icon name="pfeil" class="h-4 w-4" /></button>
             </div>
         </form>
     @endif

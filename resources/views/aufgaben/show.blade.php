@@ -3,7 +3,6 @@
         $u = auth()->user();
         $darf = $u->can('aufgabe-bearbeiten', $aufgabe);
         $cl = $aufgabe->checklisteFortschritt();
-        $jaehrlich = (bool) $aufgabe->vorlage?->aktiv;
         $mehrAnzahl = $aufgabe->verknuepfungen()->count() + $aufgabe->dokumente->count() + $frueher->count();
     @endphp
     <div class="max-w-3xl">
@@ -43,10 +42,9 @@
                     @if ($aufgabe->aufwand_effektiv)<dd class="text-xs text-beton">effektiv {{ \App\Support\Aufwand::text($aufgabe->aufwand_effektiv) }}</dd>@endif
                 </div>
                 <div>
-                    <dt class="label">Wie oft</dt>
-                    <dd class="mt-1 text-sm">{{ $aufgabe->saison_aufgabe ? 'Einmal pro Saison' : ($jaehrlich ? 'Bei jedem Turnier' : 'Nur dieses Mal') }}</dd>
-                    @if ($aufgabe->saison_aufgabe)<dd class="text-xs text-beton">gilt für die ganze Saison {{ $aufgabe->ausgabe->saison }}</dd>
-                    @elseif ($jaehrlich && $aufgabe->vorlage->turniere->isNotEmpty())<dd class="text-xs text-beton">nur {{ $aufgabe->vorlage->turnierartText() }}</dd>@endif
+                    <dt class="label">Gilt für</dt>
+                    <dd class="mt-1 text-sm">{{ $aufgabe->saison_aufgabe ? 'Ganze Saison '.$aufgabe->ausgabe->saison : 'Dieses Turnier' }}</dd>
+                    @if ($aufgabe->herkunft)<dd class="text-xs text-beton">übernommen aus <a href="{{ route('aufgaben.show', $aufgabe->herkunft) }}" class="font-bold hover:text-rot">{{ $aufgabe->herkunft->ausgabe->titel }}</a></dd>@endif
                 </div>
             </dl>
             @if ($aufgabe->prioritaet === 'hoch')
@@ -167,7 +165,7 @@
                     @endforeach
                 </ul>
             @else
-                <p x-show="!neu" class="px-4 py-3 text-xs text-beton">Was sollten wir nächstes Mal anders machen? Wird im Rückblick gesammelt.</p>
+                <p x-show="!neu" class="px-4 py-3 text-xs text-beton">Was sollten wir nächstes Mal anders machen? Erscheint bei der Übernahme in die nächste Saison direkt neben der Aufgabe.</p>
             @endif
             @can('schreiben')
                 <form method="POST" action="{{ route('erkenntnisse.store') }}" x-show="neu" x-cloak class="space-y-3 border-t border-nacht/10 p-4">
@@ -176,8 +174,8 @@
                     <textarea name="text" required class="feld" rows="2" x-ref="idee" placeholder="z.B. zwei Wochen früher bestellen"></textarea>
                     <div class="flex flex-wrap items-center gap-2">
                         <select name="vorschlag" class="feld w-auto" aria-label="Vorschlag">
-                            @foreach (\App\Models\Erkenntnis::VORSCHLAEGE as $k => $l)
-                                @if ($k !== 'neu' || ! $aufgabe->vorlage_id)<option value="{{ $k }}" @selected($k === ($aufgabe->vorlage_id ? 'anpassen' : 'neu'))>{{ $l }}</option>@endif
+                            @foreach (\App\Models\Erkenntnis::AUSWAHL as $k)
+                                <option value="{{ $k }}" @selected($k === 'anpassen')>{{ \App\Models\Erkenntnis::VORSCHLAEGE[$k] }}</option>
                             @endforeach
                         </select>
                         <button type="button" class="knopf-leise" x-on:click="neu = false">Abbrechen</button>
@@ -187,10 +185,10 @@
             @endcan
         </section>
 
-        {{-- Mehr: Links, Dokumente, frueher, Jahresplan, loeschen --}}
+        {{-- Mehr: Links, Dokumente, frueher --}}
         <section x-data="{ mehr: {{ $mehrAnzahl ? 'true' : 'false' }} }" class="border-t border-nacht/10 pt-3">
             <button type="button" class="flex w-full items-center justify-between py-2" x-on:click="mehr = !mehr" :aria-expanded="mehr">
-                <span class="label text-nacht">Mehr: Links, Dokumente, frühere Turniere, Jahresplan</span>
+                <span class="label text-nacht">Mehr: Links, Dokumente, frühere Turniere</span>
                 <x-icon name="pfeil" class="h-4 w-4 transition-transform" ::class="mehr ? 'rotate-90' : ''" />
             </button>
             <div x-show="mehr" x-collapse {{ $mehrAnzahl ? '' : 'x-cloak' }} class="mt-2 grid gap-5 md:grid-cols-2">
@@ -220,12 +218,6 @@
                         </ul>
                     </section>
                 @endif
-
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 md:col-span-2">
-                    @if ($aufgabe->vorlage)
-                        <a href="{{ route('vorlagen.show', $aufgabe->vorlage) }}" class="label flex items-center gap-1 hover:text-rot"><x-icon name="vorlagen" class="h-4 w-4" /> Im Jahresplan ansehen</a>
-                    @endif
-                </div>
             </div>
         </section>
     </div>
@@ -255,18 +247,7 @@
                 @if ($aufgabe->saison_aufgabe)
                     <p class="border-l-4 border-rot bg-kreide px-3 py-2">Sie gilt für die ganze Saison {{ $aufgabe->ausgabe->saison }} und verschwindet damit auch bei den anderen Turnieren der Saison.</p>
                 @endif
-                @if ($jaehrlich)
-                    @can('aufgabe-jahresplan', $aufgabe)
-                        <label class="flex cursor-pointer items-start gap-3 border border-nacht/20 bg-white px-3 py-2.5 has-[:checked]:border-rot has-[:checked]:bg-rot/5">
-                            <input type="checkbox" name="aus_jahresplan" value="1" class="mt-1 h-4 w-4">
-                            <span><span class="block font-bold">Auch im Jahresplan auf «Kommt nicht mehr» stellen</span>
-                                <span class="block text-xs text-beton">Ohne Häkchen kommt die Aufgabe bei neuen Turnieren wieder ({{ $aufgabe->vorlage->wieOftText() }}).</span></span>
-                        </label>
-                    @else
-                        <p class="text-beton">Im Jahresplan bleibt sie, bei neuen Turnieren kommt sie wieder. Soll sie nicht mehr kommen, sag es der Ressortleitung.</p>
-                    @endcan
-                @endif
-                <p class="text-xs text-beton">Nur dieses Mal nicht nötig? Dann besser «Entfällt» wählen, so bleibt sichtbar, dass sie bewusst weggelassen wurde.</p>
+                <p class="text-xs text-beton">Nur dieses Mal nicht nötig? Dann besser «Entfällt» wählen, so bleibt sichtbar, dass sie bewusst weggelassen wurde. Bei der nächsten Saison ist sie dann nicht vorgewählt.</p>
                 <div class="flex justify-end gap-2">
                     <button type="button" class="knopf-leise" x-on:click="offen = false">Abbrechen</button>
                     <button class="knopf-rot"><x-icon name="loeschen" class="h-4 w-4" /> Endgültig löschen</button>

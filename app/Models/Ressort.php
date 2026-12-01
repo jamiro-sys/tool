@@ -25,9 +25,24 @@ class Ressort extends Model
         return $this->mitglieder->firstWhere('pivot.rolle', 'nachfolge');
     }
 
+    /** Frueherer Jahresplan, nur noch als alter Datenbestand. */
     public function vorlagen(): HasMany
     {
         return $this->hasMany(Vorlage::class);
+    }
+
+    protected ?\Illuminate\Support\Collection $saisonAufgabenCache = null;
+
+    /** Aufgaben der neuesten Saison, in der das Ressort Aufgaben hat (ohne entfallene): der Jahreslauf des Ressorts. */
+    public function saisonAufgaben(): \Illuminate\Support\Collection
+    {
+        if ($this->saisonAufgabenCache !== null) {
+            return $this->saisonAufgabenCache;
+        }
+        $alle = $this->aufgaben()->with('ausgabe.turnier')->where('status', '!=', 'entfaellt')->get();
+        $saison = $alle->pluck('ausgabe.saison')->unique()->sortByDesc(fn ($s) => \App\Support\Saison::startjahr((string) $s) ?? 0)->first();
+
+        return $this->saisonAufgabenCache = $saison ? $alle->filter(fn ($a) => $a->ausgabe->saison === $saison)->values() : collect();
     }
 
     public function aufgaben(): HasMany
@@ -92,16 +107,16 @@ class Ressort extends Model
             $hinweise[] = 'Zweite Person oder Nachfolge einbinden';
         }
 
-        $aktiv = $this->vorlagen->where('aktiv', true);
-        if ($aktiv->count() > 0) {
-            $mitAnleitung = $aktiv->filter(fn ($v) => filled($v->anleitung))->count();
-            $anteil = $mitAnleitung / $aktiv->count();
+        $aufgaben = $this->saisonAufgaben();
+        if ($aufgaben->count() > 0) {
+            $mitAnleitung = $aufgaben->filter(fn ($a) => filled($a->anleitung))->count();
+            $anteil = $mitAnleitung / $aufgaben->count();
             $punkte += (int) round(30 * $anteil);
             if ($anteil < 1) {
-                $hinweise[] = ($aktiv->count() - $mitAnleitung).' Aufgabe(n) im Jahresplan ohne Anleitung';
+                $hinweise[] = ($aufgaben->count() - $mitAnleitung).' Aufgabe(n) der Saison ohne Anleitung';
             }
         } else {
-            $hinweise[] = 'Jahresplan des Ressorts erfassen';
+            $hinweise[] = 'Aufgaben des Ressorts erfassen';
         }
 
         if ($this->kontakte->count() > 0) {

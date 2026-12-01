@@ -47,6 +47,40 @@ class Saison
         return self::fuer($datum) === trim($saison);
     }
 
+    /** Fuer Adressen: "2027/28" -> "2027-28". */
+    public static function slug(string $saison): string
+    {
+        return str_replace('/', '-', trim($saison));
+    }
+
+    /** Aus der Adresse: "2027-28" -> "2027/28", null bei unbekanntem Format. */
+    public static function ausSlug(string $slug): ?string
+    {
+        return preg_match('/^(\d{4})-(\d{2})$/', $slug, $m) ? $m[1].'/'.$m[2] : null;
+    }
+
+    /** Alle Saisons mit Turnieren, neueste zuerst. */
+    public static function alle(): Collection
+    {
+        return Ausgabe::query()->distinct()->pluck('saison')
+            ->filter(fn ($s) => self::startjahr((string) $s) !== null)
+            ->sortByDesc(fn ($s) => self::startjahr($s))->values();
+    }
+
+    /** Neueste Saison mit Turnieren. */
+    public static function neueste(): ?string
+    {
+        return self::alle()->first();
+    }
+
+    /** Letzte Saison mit Turnieren vor dieser (muss nicht direkt davor liegen). */
+    public static function vorherige(string $saison): ?string
+    {
+        $start = self::startjahr($saison);
+
+        return $start === null ? null : self::alle()->first(fn ($s) => self::startjahr($s) < $start);
+    }
+
     /** @return Collection<int, Ausgabe> Turniere der Saison nach Datum */
     public static function turniere(string $saison): Collection
     {

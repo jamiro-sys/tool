@@ -16,7 +16,7 @@ class Aktivitaet extends Model
     public const BEREICHE = [
         'anmeldung' => 'Anmeldung', 'assistent' => 'Claude-Assistent', 'aufgabe' => 'Aufgaben', 'ausgabe' => 'Turniere',
         'dateien' => 'Dateien', 'daten' => 'Daten', 'einladung' => 'Einladungen', 'einstellungen' => 'Einstellungen',
-        'erkenntnis' => 'Rückblick', 'link' => 'Links', 'person' => 'Personen', 'ressort' => 'Ressorts',
+        'erkenntnis' => 'Rückblick', 'link' => 'Links', 'person' => 'Personen', 'ressort' => 'Ressorts', 'saison' => 'Saison',
         'sicherung' => 'Sicherungen', 'system' => 'System', 'uebergabe' => 'Übergaben', 'vorlage' => 'Jahresplan',
     ];
 

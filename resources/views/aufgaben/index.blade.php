@@ -72,7 +72,7 @@
             @if (array_filter($filter))
                 <x-leer icon="filter" titel="Keine Aufgaben gefunden" text="Passe die Filter an oder setze sie zurück." />
             @else
-                <x-leer icon="aufgaben" titel="Noch keine Aufgaben" text="Erfasse die erste Aufgabe mit «+ Aufgabe» oder nimm Aufgaben aus dem Jahresplan." />
+                <x-leer icon="aufgaben" titel="Noch keine Aufgaben" text="Erfasse die erste Aufgabe mit «+ Aufgabe» oder übernimm Aufgaben aus der letzten Saison.">@if (\App\Support\Saison::vorherige($ausgabe->saison))<a href="{{ route('uebernahme.index', \App\Support\Saison::slug($ausgabe->saison)) }}" class="knopf-rahmen mt-4"><x-icon name="wiederholen" class="h-4 w-4" /> Zur Übernahme</a>@endif</x-leer>
             @endif
         </div>
     @elseif ($ansicht === 'liste')

@@ -16,8 +16,8 @@ use App\Http\Controllers\RessortInhaltController;
 use App\Http\Controllers\StartController;
 use App\Http\Controllers\SucheController;
 use App\Http\Controllers\UebergabeController;
+use App\Http\Controllers\UebernahmeController;
 use App\Http\Controllers\VerknuepfungController;
-use App\Http\Controllers\VorlageController;
 use App\Http\Controllers\WebseiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,7 +46,11 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
     Route::get('/ausgaben/neu', [AusgabeController::class, 'create'])->name('ausgaben.create');
     Route::get('/saison/neu', [\App\Http\Controllers\SaisonController::class, 'create'])->name('saison.create');
     Route::post('/saison', [\App\Http\Controllers\SaisonController::class, 'store'])->name('saison.store');
-    Route::post('/saison/abbrechen', [\App\Http\Controllers\SaisonController::class, 'abbrechen'])->name('saison.abbrechen');
+    // Saison-Uebernahme: jedes Ressort waehlt, welche Aufgaben der letzten Saison wieder kommen
+    Route::get('/saison/uebernahme', [UebernahmeController::class, 'start'])->name('uebernahme.start');
+    Route::get('/saison/{saison}/uebernahme', [UebernahmeController::class, 'index'])->where('saison', '\d{4}-\d{2}')->name('uebernahme.index');
+    Route::get('/saison/{saison}/uebernahme/{ressort}', [UebernahmeController::class, 'ressort'])->where('saison', '\d{4}-\d{2}')->name('uebernahme.ressort');
+    Route::post('/saison/{saison}/uebernahme/{ressort}', [UebernahmeController::class, 'speichern'])->where('saison', '\d{4}-\d{2}');
     Route::post('/ausgaben', [AusgabeController::class, 'store'])->name('ausgaben.store');
     Route::get('/ausgaben/{ausgabe}', [AusgabeController::class, 'show'])->name('ausgaben.show');
     Route::get('/ausgaben/{ausgabe}/waehlen', [AusgabeController::class, 'waehlen'])->name('ausgaben.waehlen');
@@ -89,26 +93,16 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
     Route::post('/assistent/vorschlag', [AssistentController::class, 'vorschlag'])->middleware('throttle:10,1')->name('assistent.vorschlag');
     Route::post('/assistent/uebernehmen', [AssistentController::class, 'uebernehmen'])->name('assistent.uebernehmen');
     Route::post('/assistent/schluessel', [AssistentController::class, 'schluessel'])->name('assistent.schluessel');
-    Route::post('/aufgaben/{aufgabe}/naechstes-jahr', [AufgabeController::class, 'naechstesJahr'])->name('aufgaben.naechstes-jahr');
-    Route::post('/aufgaben/{aufgabe}/wiederholen', [AufgabeController::class, 'wiederholen'])->name('aufgaben.wiederholen');
     Route::post('/aufgaben/{aufgabe}/status', [AufgabeController::class, 'status'])->name('aufgaben.status');
     Route::post('/aufgaben/{aufgabe}/checkpunkt', [AufgabeController::class, 'checkpunkt'])->name('aufgaben.checkpunkt');
     Route::post('/aufgaben/{aufgabe}/kommentare', [AufgabeController::class, 'kommentar'])->name('aufgaben.kommentar');
     Route::delete('/kommentare/{kommentar}', [AufgabeController::class, 'kommentarLoeschen'])->name('kommentare.destroy');
 
-    // Vorlagen
-    Route::get('/vorlagen', [VorlageController::class, 'index'])->name('vorlagen.index');
-    Route::get('/vorlagen/neu', [VorlageController::class, 'create'])->name('vorlagen.create');
-    Route::post('/vorlagen', [VorlageController::class, 'store'])->name('vorlagen.store');
-    Route::get('/vorlagen/{vorlage}', [VorlageController::class, 'show'])->name('vorlagen.show');
-    Route::get('/vorlagen/{vorlage}/bearbeiten', [VorlageController::class, 'edit'])->name('vorlagen.edit');
-    Route::put('/vorlagen/{vorlage}', [VorlageController::class, 'update'])->name('vorlagen.update');
-    Route::delete('/vorlagen/{vorlage}', [VorlageController::class, 'destroy'])->name('vorlagen.destroy');
-    Route::post('/vorlagen/{vorlage}/aktiv', [VorlageController::class, 'aktiv'])->name('vorlagen.aktiv');
+    // Frueherer Jahresplan: alte Links fuehren zur Saison-Uebernahme
+    Route::get('/vorlagen/{rest?}', fn () => redirect()->route('uebernahme.start'))->where('rest', '.*')->name('vorlagen.alt');
 
     // Erkenntnisse
     Route::post('/erkenntnisse', [ErkenntnisController::class, 'store'])->name('erkenntnisse.store');
-    Route::post('/erkenntnisse/{erkenntnis}/uebernehmen', [ErkenntnisController::class, 'uebernehmen'])->name('erkenntnisse.uebernehmen');
     Route::delete('/erkenntnisse/{erkenntnis}', [ErkenntnisController::class, 'destroy'])->name('erkenntnisse.destroy');
 
     // Ressorts
@@ -183,8 +177,6 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::delete('/sicherungen/{name}', [Admin\SicherungController::class, 'loeschen'])->name('sicherungen.loeschen');
 
         Route::get('/daten', [Admin\DatenController::class, 'index'])->name('daten');
-        Route::get('/daten/vorlagen', [Admin\DatenController::class, 'vorlagenExport'])->name('daten.vorlagen');
-        Route::post('/daten/vorlagen', [Admin\DatenController::class, 'vorlagenImport']);
         Route::get('/daten/gesamt', [Admin\DatenController::class, 'gesamtExport'])->name('daten.gesamt');
         Route::post('/daten/leeren', [Admin\DatenController::class, 'leeren'])->name('daten.leeren');
         Route::get('/daten/ausgaben/{ausgabe}/csv', [Admin\DatenController::class, 'aufgabenCsv'])->name('daten.csv');
