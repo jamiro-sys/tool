@@ -67,6 +67,7 @@ class UebernahmeController extends Controller
 
         return redirect()->route('uebernahme.index', Saison::slug($saison))->with('erfolg', $ressort->name.': '
             .($n === 0 ? 'keine neuen Aufgaben übernommen.' : ($n === 1 ? 'eine Aufgabe übernommen.' : $n.' Aufgaben übernommen.'))
+            .($this->uebernahme->ohneZiel ? ' '.($this->uebernahme->ohneZiel === 1 ? 'Eine Aufgabe wartet' : $this->uebernahme->ohneZiel.' Aufgaben warten').' noch, weil ihr Turnier in dieser Saison fehlt. Sobald es angelegt ist, hier ergänzen.' : '')
             .' Die Übernahme ist abgeschlossen, du kannst sie jederzeit ergänzen.');
     }
 

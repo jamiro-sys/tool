@@ -143,7 +143,7 @@ class UebernahmeTest extends OkTestCase
             $this->alt['spielplan']->id => ['nehmen' => 1],
         ];
         $this->actingAs($this->leitung)->post($url, ['wahl' => $wahl])
-            ->assertRedirect(route('uebernahme.index', '2027-28'))->assertSessionHas('erfolg', fn ($m) => str_contains($m, '2 Aufgaben übernommen'));
+            ->assertRedirect(route('uebernahme.index', '2027-28'))->assertSessionHas('erfolg', fn ($m) => str_contains($m, '2 Aufgaben übernommen') && str_contains($m, 'weil ihr Turnier in dieser Saison fehlt'));
 
         $kopie = Aufgabe::where('herkunft_id', $this->alt['getraenke']->id)->firstOrFail();
         $this->assertSame($neu->id, $kopie->ausgabe_id);

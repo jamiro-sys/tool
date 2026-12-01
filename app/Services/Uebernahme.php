@@ -148,9 +148,14 @@ class Uebernahme
      * @param  array<int, array{nehmen?: mixed, verantwortlich_id?: int|null}>  $wahl  alte Aufgabe-ID => Wahl
      * @return Collection<int, Aufgabe> neu erstellte Aufgaben
      */
+    /** Aufgaben, die beim letzten Aufruf nicht uebernommen werden konnten, weil ihr Turnier in der neuen Saison fehlt. */
+    public int $ohneZiel = 0;
+
     public function uebernehmen(string $saison, Ressort $ressort, array $wahl, User $user): Collection
     {
         $daten = $this->auswahl($saison, $ressort);
+        $this->ohneZiel = $daten['gruppen']->flatMap(fn ($g) => $g['zeilen'])
+            ->filter(fn ($z) => ! $z['ziel'] && ! $z['schon'])->count();
 
         $neu = DB::transaction(function () use ($daten, $wahl, $ressort, $saison, $user) {
             $erstellt = collect();
