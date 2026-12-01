@@ -12,7 +12,7 @@
     <div data-team>
         @if ($titel !== '')<h2 class="titel mb-4 text-xl sm:text-2xl">{{ $titel }}</h2>@endif
         {{-- Nach Bereich gruppiert (Reihenfolge der Liste); ohne Bereich keine Zwischentitel --}}
-        @php $gruppen = $personen->groupBy(fn ($p) => trim((string) ($p['bereich'] ?? ''))); @endphp
+        @php $gruppiert = (bool) $b->wert('gruppieren'); $gruppen = $gruppiert ? $personen->groupBy(fn ($p) => trim((string) ($p['bereich'] ?? ''))) : collect(['' => $personen]); @endphp
         <div class="space-y-8">
         @foreach ($gruppen as $bereich => $mitglieder)
             <section>
@@ -29,8 +29,14 @@
                             @endif
                         </div>
                         <div class="pt-3">
-                            @if (($p['rolle'] ?? '') !== '')<p class="label text-rot [overflow-wrap:anywhere]">{{ $p['rolle'] }}</p>@endif
+                            @php
+                                $rolle = trim((string) ($p['rolle'] ?? '')); $bereichP = trim((string) ($p['bereich'] ?? ''));
+                                // Ohne Gliederung steht der Bereich bei der Person, ausser er steckt schon in der Funktion
+                                $zeigeBereich = ! $gruppiert && $bereichP !== '' && ! str_contains(mb_strtolower($rolle), mb_strtolower($bereichP));
+                            @endphp
+                            @if ($rolle !== '')<p class="label text-rot [overflow-wrap:anywhere]">{{ $rolle }}</p>@elseif ($zeigeBereich)<p class="label text-rot [overflow-wrap:anywhere]">{{ $bereichP }}</p>@php $zeigeBereich = false; @endphp @endif
                             @if (($p['name'] ?? '') !== '')<h4 class="titel mt-1 [overflow-wrap:anywhere] {{ $n >= 6 ? 'text-sm' : 'text-lg' }}">{{ $p['name'] }}</h4>@endif
+                            @if ($zeigeBereich)<p class="mt-0.5 text-xs text-beton [overflow-wrap:anywhere]">{{ $bereichP }}</p>@endif
                             @if (($p['text'] ?? '') !== '')<p class="mt-2 whitespace-pre-line text-sm">{{ $p['text'] }}</p>@endif
                             @if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL))<a href="mailto:{{ $email }}" class="mt-2 block break-all text-sm font-bold underline underline-offset-2">{{ $email }}</a>@endif
                             @if ($tel !== '')<a href="tel:{{ preg_replace('/[^0-9+]/', '', $tel) }}" class="mt-1 block text-sm">{{ $tel }}</a>@endif

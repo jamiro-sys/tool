@@ -143,15 +143,16 @@
         </aside>
 
         <main id="inhalt" class="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12">
-            @if (session('erfolg') || session('warnung') || $errors->any())
+            @php $warnung = session('warnung') ?: (request()->boolean('zu_gross') ? \App\Support\Bausteine::ZU_GROSS : null); @endphp
+            @if (session('erfolg') || $warnung || $errors->any())
                 <div class="mb-5 space-y-2 kein-druck">
                     @if (session('erfolg'))
                         <div class="flex items-center gap-3 border-l-4 border-rot bg-white px-4 py-3 text-sm animate-einblenden" x-data="{ s: true }" x-show="s" x-init="setTimeout(() => s = false, 6000)" x-transition>
                             <x-icon name="check" class="w-4 h-4 text-rot shrink-0" /> <span>{{ session('erfolg') }}</span>
                         </div>
                     @endif
-                    @if (session('warnung'))
-                        <div class="flex items-center gap-3 border-l-4 border-gelb bg-white px-4 py-3 text-sm"><x-icon name="warnung" class="w-4 h-4 shrink-0" /> {{ session('warnung') }}</div>
+                    @if ($warnung)
+                        <div class="flex items-center gap-3 border-l-4 border-gelb bg-white px-4 py-3 text-sm"><x-icon name="warnung" class="w-4 h-4 shrink-0" /> {{ $warnung }}</div>
                     @endif
                     @if ($errors->any())
                         <div class="border-l-4 border-nacht bg-white px-4 py-3 text-sm">

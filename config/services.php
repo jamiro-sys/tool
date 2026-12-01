@@ -19,6 +19,11 @@ return [
     ],
 
     // Claude-Assistent (Schluessel bevorzugt unter Admin > System, sonst hier aus .env)
+    // Ortssuche fuer die Karte der Webseite (OpenStreetMap Nominatim): nur bei Bedarf, Ergebnis wird gemerkt
+    'karte' => [
+        'suche' => env('KARTE_SUCHE', true),
+    ],
+
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
     ],

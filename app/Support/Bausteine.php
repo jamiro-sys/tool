@@ -145,6 +145,8 @@ class Bausteine
 
     public const BREITEN = ['voll' => 'Ganze Zeile', 'halb' => 'Halbe Zeile (am PC)'];
 
+    public const ZU_GROSS = 'Nicht gespeichert: Die Dateien waren zusammen zu gross für den Server. Bitte weniger Dateien auf einmal hochladen und danach den Rest.';
+
     /**
      * Feste Texte, die ein Baustein von sich aus zeigt (Beschriftungen, Knopftexte, Hinweise).
      * Typ => [Schluessel => [Feldname im Editor, Standardtext]]. Leer gelassen gilt der Standardtext.
@@ -153,7 +155,8 @@ class Bausteine
         'countdown' => [
             'tage' => ['Beschriftung Tage', 'Tage'], 'stunden' => ['Beschriftung Stunden', 'Std'],
             'minuten' => ['Beschriftung Minuten', 'Min'], 'sekunden' => ['Beschriftung Sekunden', 'Sek'],
-            'vorbei' => ['Text, wenn der Countdown abgelaufen ist', ''],
+            'laeuft' => ['Text während des Turniers (nur «nächstes Turnier»)', 'Heute wird gespielt. Wir freuen uns auf euch in der Halle!'],
+            'vorbei' => ['Text, wenn das eigene Datum vorbei ist', ''],
         ],
         'turniere' => [
             'band' => ['Text im roten Band', 'Nächstes Turnier:'],
@@ -189,6 +192,32 @@ class Bausteine
         return Textformat::istHtml($text) ? Textformat::bereinigen($text) : $text;
     }
 
+    /**
+     * Personen aus dem OK-Tool fuer den Team-Baustein: jede aktive Person einmal, Reihenfolge nach Ressort.
+     * Bereich = erstes geleitetes Ressort (sonst erstes Ressort), Funktion = "Leitung X" bzw. die Ressorts.
+     * Keine Kontaktdaten: die Webseite ist oeffentlich.
+     */
+    public static function teamAusTool(): Collection
+    {
+        $ressorts = \App\Models\Ressort::with(['mitglieder' => fn ($q) => $q->where('aktiv', true)])->orderBy('sortierung')->orderBy('name')->get();
+        $personen = [];
+        foreach ($ressorts as $r) {
+            foreach ($r->mitglieder->whereIn('pivot.rolle', ['leitung', 'mitglied']) as $u) {
+                $personen[$u->id] ??= ['name' => $u->name, 'leitet' => [], 'in' => []];
+                $personen[$u->id][$u->pivot->rolle === 'leitung' ? 'leitet' : 'in'][] = $r->name;
+            }
+        }
+
+        return collect($personen)->map(fn ($p) => [
+            'name' => $p['name'],
+            'bereich' => $p['leitet'][0] ?? $p['in'][0],
+            // "Leitung Finanzen", aber nicht "Leitung Gesamtleitung"
+            'rolle' => $p['leitet'] ? implode(', ', array_map(fn ($r) => str_contains(mb_strtolower($r), 'leitung') ? $r : 'Leitung '.$r, $p['leitet'])) : (count($p['in']) > 1 ? implode(', ', $p['in']) : ''),
+            'leitung' => (bool) $p['leitet'],
+        ])->sortBy(fn ($p) => [array_search($p['bereich'], $ressorts->pluck('name')->all(), true), $p['leitung'] ? 0 : 1, $p['name']])
+            ->map(fn ($p) => \Illuminate\Support\Arr::except($p, 'leitung'))->values();
+    }
+
     /** Fester Text eines Bausteins: eigener Text oder der Standard. */
     public static function text(WebseiteBlock $b, string $schluessel): string
     {
@@ -217,7 +246,7 @@ class Bausteine
             'titel' => ['ueber' => '', 'titel' => '', 'text' => '', 'gross' => false],
             'text' => ['titel' => '', 'text' => '', 'akzent' => false],
             'bild' => ['bild' => null, 'text' => '', 'alt' => '', 'breite' => 'breit', 'link' => ''],
-            'galerie' => ['titel' => '', 'anzeige' => 'raster', 'spalten' => 3, 'spalten_handy' => 2, 'auto' => false, 'karussell_bild' => 'fuellen', 'bilder' => []],
+            'galerie' => ['titel' => '', 'anzeige' => 'raster', 'spalten' => 3, 'spalten_handy' => 2, 'auto' => false, 'karussell_bild' => 'ganz', 'bilder' => []],
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
             'links' => ['titel' => '', 'eintraege' => []],
@@ -230,7 +259,7 @@ class Bausteine
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
             'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
             'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal'],
-            'team' => ['titel' => '', 'spalten' => 4, 'spalten_handy' => 2, 'form' => 'hoch', 'personen' => []],
+            'team' => ['titel' => '', 'spalten' => 4, 'spalten_handy' => 2, 'form' => 'hoch', 'gruppieren' => false, 'personen' => []],
             'faq' => ['titel' => '', 'eintraege' => []],
             'abstand' => ['groesse' => 'mittel', 'linie' => false],
             default => [],
@@ -279,7 +308,7 @@ class Bausteine
             'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
-            'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])],
+            'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])], 'daten.gruppieren' => ['nullable', 'boolean'],
                 'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.bereich' => ['nullable', 'string', 'max:60'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
                 'daten.personen.*.text' => ['nullable', 'string', 'max:500'], 'daten.personen.*.email' => ['nullable', 'email', 'max:150'],
                 'daten.personen.*.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/'], 'daten.personen.*.bild' => ['nullable', 'string', 'max:200'],
@@ -356,7 +385,7 @@ class Bausteine
                 $d[$k] = $text($k);
             }
         }
-        foreach (['gross', 'akzent', 'band', 'kopfzeile', 'linie', 'auto'] as $k) {
+        foreach (['gross', 'akzent', 'band', 'kopfzeile', 'linie', 'auto', 'gruppieren'] as $k) {
             if (array_key_exists($k, $d)) {
                 $d[$k] = $bool($k);
             }
@@ -535,7 +564,8 @@ class Bausteine
     public static function tabelle(string $inhalt): array
     {
         $zeilen = collect(preg_split('/\R/u', trim($inhalt)))->map(fn ($z) => trim($z))->filter(fn ($z) => $z !== '')->take(80)
-            ->map(fn ($z) => array_slice(array_map('trim', explode('|', trim($z, '| '))), 0, 8))->values();
+            // Spalten mit | oder Tabulator (aus Excel oder Word kopiert)
+            ->map(fn ($z) => array_slice(array_map('trim', str_contains($z, "\t") && ! str_contains($z, '|') ? explode("\t", $z) : explode('|', trim($z, '| '))), 0, 8))->values();
         $spalten = (int) $zeilen->map(fn ($z) => count($z))->max();
 
         return $zeilen->map(fn ($z) => array_pad($z, $spalten, ''))->all();
@@ -631,6 +661,49 @@ class Bausteine
         }
 
         return $ziel->isFuture() ? $ziel : null;
+    }
+
+    /**
+     * Koordinaten zu einer Adresse ueber OpenStreetMap (Nominatim). Treffer werden fuer immer gemerkt,
+     * Fehlschlaege einen Tag, damit die Seite nicht bei jedem Aufruf wartet.
+     *
+     * @return array{lat: float, lon: float}|null
+     */
+    public static function koordinaten(string $suche): ?array
+    {
+        $suche = trim(preg_replace('/\s+/u', ' ', $suche));
+        if ($suche === '' || ! config('services.karte.suche', true)) {
+            return null;
+        }
+        $schluessel = 'karte:'.md5(mb_strtolower($suche));
+        if (\Illuminate\Support\Facades\Cache::has($schluessel)) {
+            return \Illuminate\Support\Facades\Cache::get($schluessel) ?: null;
+        }
+        $treffer = rescue(function () use ($suche) {
+            $antwort = \Illuminate\Support\Facades\Http::timeout(4)->withHeaders(['User-Agent' => 'Raiffeisen-Hallencup-Webseite'])
+                ->get('https://nominatim.openstreetmap.org/search', ['format' => 'json', 'limit' => 1, 'countrycodes' => 'ch,de,at,li', 'q' => $suche]);
+            $e = $antwort->successful() ? ($antwort->json()[0] ?? null) : null;
+
+            return $e && is_numeric($e['lat'] ?? null) && is_numeric($e['lon'] ?? null) ? ['lat' => round((float) $e['lat'], 6), 'lon' => round((float) $e['lon'], 6)] : null;
+        }, null, false);
+        if ($treffer) {
+            \Illuminate\Support\Facades\Cache::forever($schluessel, $treffer);
+        } else {
+            \Illuminate\Support\Facades\Cache::put($schluessel, false, now()->addDay());
+        }
+
+        return $treffer;
+    }
+
+    /** Turnier, das gerade laeuft (heute zwischen erstem und letztem Turniertag), fuer den Countdown. */
+    public static function laufendesTurnier(WebseiteBlock $b): ?Ausgabe
+    {
+        if ($b->wert('ziel') === 'datum') {
+            return null;
+        }
+        $heute = now()->startOfDay();
+
+        return self::kommende()->first(fn (Ausgabe $a) => $a->datum_von->copy()->startOfDay()->lte($heute) && ($a->datum_bis ?? $a->datum_von)->copy()->startOfDay()->gte($heute));
     }
 
     /** Klassen der Flaeche je Hintergrund. */

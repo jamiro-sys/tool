@@ -25,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return redirect()->back()->with('warnung', 'Nicht gespeichert: Die Dateien waren zusammen zu gross für den Server. Bitte weniger oder kleinere Dateien auf einmal hochladen.');
+            // Hier laeuft noch keine Sitzung (Pruefung vor allen anderen Schritten): Meldung ueber die Adresse weitergeben
+            $zurueck = preg_replace('/([?&])zu_gross=1(&|$)/', '$1', url()->previous());
+            $zurueck = rtrim($zurueck, '?&');
+
+            return redirect()->to($zurueck.(str_contains($zurueck, '?') ? '&' : '?').'zu_gross=1');
         });
     })->create();

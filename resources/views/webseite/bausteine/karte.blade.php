@@ -8,6 +8,17 @@
             ->filter(fn ($o) => $o['name'] !== '' || $o['adresse'] !== '' || $o['lat'] !== null);
     }
 @endphp
+@php
+    // Ohne Koordinaten den Ort ueber die Adresse suchen, damit auch so eine Karte erscheint
+    $orte = $orte->map(function ($o) {
+        if ($o['lat'] === null && $o['adresse'] !== '' && ($k = \App\Support\Bausteine::koordinaten($o['adresse'].' '.$o['name']) ?? \App\Support\Bausteine::koordinaten($o['adresse']))) {
+            $o['lat'] = $k['lat'];
+            $o['lon'] = $k['lon'];
+        }
+
+        return $o;
+    });
+@endphp
 @if ($orte->isNotEmpty())
     <div class="space-y-4" data-karte>
         @foreach ($orte as $o)

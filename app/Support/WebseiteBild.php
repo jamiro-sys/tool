@@ -74,6 +74,21 @@ class WebseiteBild
         }
     }
 
+    /** Seitenverhaeltnis Breite/Hoehe eines gespeicherten Bildes (fuer das Mosaik), gemerkt. Unbekannt = 1.5. */
+    public static function verhaeltnis(?string $pfad): float
+    {
+        if (! $pfad || ! str_starts_with($pfad, self::ORDNER.'/')) {
+            return 1.5;
+        }
+
+        return (float) \Illuminate\Support\Facades\Cache::rememberForever('bild-verhaeltnis:'.$pfad, function () use ($pfad) {
+            $datei = Storage::disk('local')->path($pfad);
+            $masse = is_file($datei) ? @getimagesize($datei) : false;
+
+            return $masse && $masse[1] > 0 ? round($masse[0] / $masse[1], 3) : 1.5;
+        });
+    }
+
     /** Oeffentliche Adresse eines gespeicherten Bildes. */
     public static function url(?string $pfad): ?string
     {

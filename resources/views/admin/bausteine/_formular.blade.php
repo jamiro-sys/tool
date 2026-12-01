@@ -21,19 +21,19 @@
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Bildunterschrift', 'max' => 300])
         @include('admin.bausteine._feld', $p + ['k' => 'alt', 'label' => 'Beschreibung für Screenreader', 'max' => 200, 'hilfe' => 'Was ist zu sehen? Leer = Bildunterschrift.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'breite', 'label' => 'Grösse', 'optionen' => ['voll' => 'Ganze Bildschirmbreite (zugeschnitten)', 'breit' => 'Breit', 'schmal' => 'Schmal, ganzes Bild']])
-        @include('admin.bausteine._feld', $p + ['k' => 'link', 'label' => 'Link beim Antippen (freiwillig)', 'max' => 300, 'platzhalter' => 'https://, mailto: oder eine Seite wählen', 'liste' => true])
+        @include('admin.bausteine._feld', $p + ['k' => 'link', 'label' => 'Link beim Antippen (freiwillig)', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch, E-Mail oder eine Seite wählen', 'liste' => true])
         @break
 
     @case('galerie')
         <div class="contents" x-data="{ w: {anzeige: @js((string) ($alt ? old('daten.anzeige', $b->wert('anzeige')) : $b->wert('anzeige')))} }" x-on:change="const m = ($event.target.name || '').match(/^daten\[(\w+)\]$/); if (m && m[1] in w) w[m[1]] = $event.target.value">
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['raster' => 'Raster (gleich grosse Vorschaubilder)', 'mosaik' => 'Mosaik (ganze Bilder, hoch und quer gemischt)', 'karussell' => 'Karussell (ein grosses Bild, wischen)']])
-        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Beim Karussell: Grösse der Vorschaubilder darunter.'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Beim Mosaik ungefähr, je nach Hoch- und Querformat. Beim Karussell: Grösse der Vorschaubilder.'])
         <div class="contents" x-show="w.anzeige !== 'karussell'">
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Bilder pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
         </div>
         <div class="contents" x-show="w.anzeige === 'karussell'">
-        @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['fuellen' => 'Fläche füllen (zugeschnitten)', 'ganz' => 'Ganzes Bild zeigen']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['ganz' => 'Ganzes Bild zeigen (hoch und quer gemischt)', 'fuellen' => 'Fläche füllen (Ränder werden abgeschnitten)']])
         @include('admin.bausteine._haken', $p + ['k' => 'auto', 'label' => 'Karussell wechselt von selbst (alle 5 Sekunden)', 'klasse' => 'sm:col-span-2'])
         </div>
         </div>
@@ -68,8 +68,8 @@
             <p x-show="bilder.length === 0" class="text-xs text-beton">Noch keine Bilder.</p>
             <div class="mt-3">
                 <label class="feld-label" for="b{{ $b->id }}_neue">Bilder hinzufügen (mehrere auf einmal möglich)</label>
-                <input id="b{{ $b->id }}_neue" type="file" name="neue_bilder[]" multiple accept="image/jpeg,image/png,image/webp" class="feld" data-max-anzahl="{{ $grenzen['anzahl'] }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
-                <p class="mt-1 text-xs text-beton">Bis {{ $grenzen['anzahl'] }} Bilder pro Mal, je höchstens {{ $grenzen['mb'] }} MB, JPG, PNG oder WebP. Mehr Bilder in mehreren Durchgängen. Reihenfolge mit den Pfeilen, Speichern nicht vergessen.</p>
+                <input id="b{{ $b->id }}_neue" type="file" name="neue_bilder[]" multiple accept="image/jpeg,image/png,image/webp" class="feld" data-verkleinern data-max-anzahl="{{ $grenzen['anzahl'] }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
+                <p class="mt-1 text-xs text-beton">Bis {{ $grenzen['anzahl'] }} Bilder pro Mal, JPG, PNG oder WebP. Grosse Handyfotos werden automatisch verkleinert. Mehr Bilder in mehreren Durchgängen. Reihenfolge mit den Pfeilen, Speichern nicht vergessen.</p>
                 @if ($alt) @error('neue_bilder')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @error('neue_bilder.*')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @endif
             </div>
         </div>
@@ -87,7 +87,7 @@
             <template x-for="(k, n) in knoepfe" :key="n">
                 <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.5fr_auto_auto]" data-eintrag>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kt' + n">Knopftext</label><input :id="'b{{ $b->id }}_kt' + n" type="text" :name="'daten[knoepfe][' + n + '][text]'" x-model="k.text" maxlength="40" class="feld" placeholder="z.B. Jetzt anmelden"></div>
-                    <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt" list="webseite-links"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt" list="webseite-links" data-link></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_ks' + n">Farbe</label><select :id="'b{{ $b->id }}_ks' + n" :name="'daten[knoepfe][' + n + '][stil]'" x-model="k.stil" class="feld"><option value="rot">Rot</option><option value="nacht">Nachtblau</option><option value="rahmen">Rahmen</option></select></div>
                     <div class="flex items-end gap-1"><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && knoepfe.splice(n - 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < knoepfe.length - 1 && knoepfe.splice(n + 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === knoepfe.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="knoepfe.splice(n, 1)" aria-label="Knopf entfernen"><x-icon name="x" class="h-4 w-4" /></button></div>
                 </div>
@@ -105,7 +105,7 @@
             <template x-for="(l, n) in links" :key="n">
                 <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.4fr_auto]">
                     <div><label class="feld-label" :for="'b{{ $b->id }}_lt' + n">Text</label><input :id="'b{{ $b->id }}_lt' + n" type="text" :name="'daten[eintraege][' + n + '][text]'" x-model="l.text" maxlength="80" class="feld" placeholder="z.B. Spielplan auf turnieragenda.ch"></div>
-                    <div><label class="feld-label" :for="'b{{ $b->id }}_ll' + n">Link</label><input :id="'b{{ $b->id }}_ll' + n" type="text" :name="'daten[eintraege][' + n + '][link]'" x-model="l.link" maxlength="300" class="feld" placeholder="https://, mailto: oder eine Seite wählen" list="webseite-links"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_ll' + n">Link</label><input :id="'b{{ $b->id }}_ll' + n" type="text" :name="'daten[eintraege][' + n + '][link]'" x-model="l.link" maxlength="300" class="feld" placeholder="z.B. www.verein.ch, E-Mail oder eine Seite wählen" list="webseite-links" data-link></div>
                     <div class="flex items-end gap-1">
                         <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && links.splice(n - 1, 0, links.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < links.length - 1 && links.splice(n + 1, 0, links.splice(n, 1)[0])" :disabled="n === links.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
                         <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="links.splice(n, 1)" aria-label="Link entfernen"><x-icon name="x" class="h-4 w-4" /></button>
@@ -187,7 +187,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
         @include('admin.bausteine._haken', $p + ['k' => 'kopfzeile', 'label' => 'Erste Zeile ist die Kopfzeile', 'klasse' => 'sm:pt-6'])
         @include('admin.bausteine._feld', $p + ['k' => 'inhalt', 'label' => 'Inhalt', 'art' => 'textarea', 'zeilen' => 8, 'max' => 10000, 'klasse' => 'sm:col-span-2',
-            'platzhalter' => "Zeit | Kategorie | Halle\n09.00 | Junioren F | Halle 1\n10.30 | Junioren E | Halle 2", 'hilfe' => 'Eine Zeile pro Tabellenzeile, Spalten mit | trennen. Höchstens 8 Spalten.'])
+            'platzhalter' => "Zeit | Kategorie | Halle\n09.00 | Junioren F | Halle 1\n10.30 | Junioren E | Halle 2", 'hilfe' => 'Am einfachsten aus Excel kopieren und hier einfügen. Oder von Hand: eine Zeile pro Tabellenzeile, Spalten mit | trennen. Höchstens 8 Spalten.'])
         @break
 
     @case('karte')
@@ -199,7 +199,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'adresse', 'label' => 'Adresse', 'art' => 'textarea', 'zeilen' => 2, 'max' => 300, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'lat', 'label' => 'Breitengrad (freiwillig)', 'art' => 'number', 'platzhalter' => '47.6253'])
         @include('admin.bausteine._feld', $p + ['k' => 'lon', 'label' => 'Längengrad (freiwillig)', 'art' => 'number', 'platzhalter' => '9.2580'])
-        <p class="text-xs text-beton sm:col-span-2">Mit Breiten- und Längengrad erscheint eine Karte von OpenStreetMap. Die Zahlen findest du auf openstreetmap.org: Rechtsklick auf den Ort, «Adresse anzeigen».</p>
+        <p class="text-xs text-beton sm:col-span-2">Die Karte sucht den Ort selbst über die Adresse (OpenStreetMap). Nur falls die Stecknadel falsch sitzt: Breiten- und Längengrad eintragen.</p>
         </div>
         </div>
         @break
@@ -218,7 +218,7 @@
         <div class="contents" x-show="w.ziel === 'datum'">
         @include('admin.bausteine._feld', $p + ['k' => 'datum', 'label' => 'Datum', 'art' => 'date'])
         </div>
-        @include('admin.bausteine._feld', $p + ['k' => 'zeit', 'label' => 'Uhrzeit (freiwillig)', 'art' => 'time', 'hilfe' => 'z.B. 09:00 für den Anpfiff.'])
+        @include('admin.bausteine._feld', $p + ['k' => 'zeit', 'label' => 'Uhrzeit (freiwillig)', 'art' => 'time', 'hilfe' => 'z.B. 09:00 für den Anpfiff. Ohne Uhrzeit zählt er bis Mitternacht vor dem ersten Turniertag.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'unterzeile_art', 'label' => 'Zeile unter dem Titel', 'optionen' => ['auto' => 'Turnier und Datum (automatisch)', 'eigen' => 'Eigener Text', 'keine' => 'Keine Zeile']])
         <div class="contents" x-show="w.unterzeile_art === 'eigen'">
         @include('admin.bausteine._feld', $p + ['k' => 'unterzeile', 'label' => 'Eigener Text unter dem Titel', 'max' => 200, 'hilfe' => 'Leer = keine Zeile.'])
@@ -245,7 +245,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 6, 'max' => 5000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._bild', $p + ['klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
-        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /kontakt', 'liste' => true])
+        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /kontakt', 'liste' => true])
         @break
 
     @case('hero')
@@ -254,7 +254,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'art' => 'textarea', 'zeilen' => 2, 'max' => 120])
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Kurzer Text', 'art' => 'textarea', 'zeilen' => 2, 'max' => 500, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
-        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /spielplan', 'liste' => true])
+        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /spielplan', 'liste' => true])
         @include('admin.bausteine._wahl', $p + ['k' => 'hoehe', 'label' => 'Höhe', 'optionen' => ['normal' => 'Normal', 'gross' => 'Gross']])
         <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine nachtblaue Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
         @break
@@ -263,6 +263,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2', 'platzhalter' => 'z.B. Unser OK'])
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Personen pro Zeile am PC', 'optionen' => [2 => '2 (gross)', 3 => '3', 4 => '4', 5 => '5', 6 => '6', 7 => '7', 8 => '8 (klein)'], 'hilfe' => 'Je mehr pro Zeile, desto kleiner die Fotos.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Personen pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        @include('admin.bausteine._haken', $p + ['k' => 'gruppieren', 'label' => 'Nach Bereich gegliedert (Zwischentitel je Bereich)', 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._wahl', $p + ['k' => 'form', 'label' => 'Form der Fotos', 'optionen' => ['quadrat' => 'Quadratisch', 'hoch' => 'Hochformat', 'rund' => 'Rund']])
         @php
             $alteBilder = collect((array) $b->wert('personen', []))->pluck('bild')->filter()->all();
@@ -275,10 +276,8 @@
         @endphp
         @php
             // Vorschlaege aus dem OK-Tool: aktive Personen je Ressort, Leitung zuerst. Keine Kontaktdaten (Webseite ist oeffentlich).
-            $ausTool = \App\Models\Ressort::with(['mitglieder' => fn ($q) => $q->where('aktiv', true)])->orderBy('sortierung')->orderBy('name')->get()
-                ->flatMap(fn ($r) => $r->mitglieder->whereIn('pivot.rolle', ['leitung', 'mitglied'])->sortBy(fn ($u) => [$u->pivot->rolle === 'leitung' ? 0 : 1, $u->name])
-                    ->map(fn ($u) => ['name' => $u->name, 'bereich' => $r->name, 'rolle' => $u->pivot->rolle === 'leitung' ? 'Ressortleitung' : '']))->values();
-            $bereiche = \App\Models\Ressort::orderBy('sortierung')->orderBy('name')->pluck('name')->merge(collect($personen)->pluck('bereich'))->prepend('Leitung')->filter()->unique()->values();
+            $ausTool = \App\Support\Bausteine::teamAusTool();
+            $bereiche = \App\Models\Ressort::orderBy('sortierung')->orderBy('name')->pluck('name')->merge(collect($personen)->pluck('bereich'))->filter()->unique()->values();
         @endphp
         <datalist id="b{{ $b->id }}_bereiche">@foreach ($bereiche as $bereich)<option value="{{ $bereich }}"></option>@endforeach</datalist>
         <div class="sm:col-span-2" data-team-editor x-data="{ personen: {{ \Illuminate\Support\Js::from($personen) }}, z: {{ count($personen) }},
@@ -301,7 +300,7 @@
                             <svg x-show="!q.url || q.weg" class="h-10 w-10" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                         </div>
                         <label class="cursor-pointer text-xs font-bold text-rot underline">Foto wählen
-                            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" :name="'personen_bild[' + n + ']'" x-on:change="const f = $event.target.files[0]; if (f) { q.url = URL.createObjectURL(f); q.weg = false }"></label>
+                            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" data-verkleinern data-max-anzahl="1" data-max-mb="{{ \App\Support\Bausteine::uploadGrenzen()['mb'] }}" :name="'personen_bild[' + n + ']'" x-on:change="const f = $event.target.files[0]; if (f) { q.url = URL.createObjectURL(f); q.weg = false }"></label>
                         <button type="button" class="text-xs underline" x-show="q.url && !q.weg" x-on:click="q.weg = true">Foto entfernen</button>
                         <input type="hidden" :name="'daten[personen][' + n + '][bild]'" :value="q.bild">
                         <input type="hidden" :name="'daten[personen][' + n + '][bild_entfernen]'" :value="q.weg ? 1 : 0">
@@ -326,8 +325,8 @@
                 <button type="button" class="label flex items-center gap-1 text-rot" x-show="ausTool.length" x-on:click="uebernehmen()" data-team-aus-tool><x-icon name="ressorts" class="h-4 w-4" /> Aus dem OK-Tool übernehmen</button>
             </div>
             <p x-show="meldung" x-text="meldung" class="mt-2 border-l-4 border-gelb bg-kreide px-3 py-2 text-xs" role="status"></p>
-            <p class="mt-2 text-xs text-beton">Gleicher Bereich = eine Gruppe mit Zwischentitel auf der Webseite, in der Reihenfolge der Liste. «Aus dem OK-Tool übernehmen» holt Namen, Ressort und Ressortleitung, aber keine Kontaktdaten. Nur veröffentlichen, wer einverstanden ist.</p>
-            <p class="mt-1 text-xs text-beton">Fotos: JPG, PNG oder WebP, werden verkleinert, Standortdaten werden entfernt. Nach einem Fehler beim Speichern neu gewählte Fotos bitte nochmals wählen.</p>
+            <p class="mt-2 text-xs text-beton">Der Bereich steht bei jeder Person. Mit «Nach Bereich gegliedert» bekommt jeder Bereich einen Zwischentitel, in der Reihenfolge der Liste. «Aus dem OK-Tool übernehmen» holt jede Person einmal mit ihrem Ressort und ihrer Funktion (z. B. «Leitung Finanzen»), aber keine Kontaktdaten. Nur veröffentlichen, wer einverstanden ist.</p>
+            <p class="mt-1 text-xs text-beton">Fotos: JPG, PNG oder WebP. Grosse Handyfotos werden automatisch verkleinert, Standortdaten entfernt.</p>
             @if ($alt) @foreach (collect($errors->get('daten.personen.*'))->merge($errors->get('personen_bild.*')) as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
         </div>
         @break

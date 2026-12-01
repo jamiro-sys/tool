@@ -279,7 +279,7 @@ class WebseitePruefungTest extends OkTestCase
         $this->assertSame(3, preg_match_all('/x-on:click="kGehe\(\d+\)"/', $html));
         $this->speichern($g, ['titel' => 'Turnier QQ', 'anzeige' => 'mosaik', 'spalten' => 5, 'spalten_handy' => 2]);
         auth()->logout();
-        $this->get('/infos')->assertSee('galerie-mosaik', false)->assertSee('--n: 5; --nh: 2', false);
+        $this->get('/infos')->assertSee('galerie-mosaik', false)->assertSee('--h: 190px; --hh: 150px', false)->assertSee('--r: 0.75', false);
         $this->speichern($g, ['anzeige' => 'kreis', 'spalten' => 9])->assertSessionHasErrors(['daten.anzeige', 'daten.spalten']);
 
         $t = $this->block('infos', 'team');
@@ -298,10 +298,10 @@ class WebseitePruefungTest extends OkTestCase
         // Vorschlag aus dem Tool: Name, Ressort, Ressortleitung, keine E-Mail
         $this->assertStringContainsString('Festwirtschaft QQ', $html);
         $this->assertStringContainsString('data-team-aus-tool', $html);
-        $this->assertStringContainsString('"name":"'.$leiterin->name.'","bereich":"Festwirtschaft QQ","rolle":"Ressortleitung"', str_replace('\\u0022', '"', $html));
+        $this->assertStringContainsString('"name":"'.$leiterin->name.'","bereich":"Festwirtschaft QQ","rolle":"Leitung Festwirtschaft QQ"', str_replace('\\u0022', '"', $html));
         $this->assertStringNotContainsString($leiterin->email, $html);
 
-        $this->speichern($t, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'hoch', 'personen' => [
+        $this->speichern($t, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'hoch', 'gruppieren' => 1, 'personen' => [
             ['name' => 'Anna QQ', 'bereich' => 'Leitung', 'rolle' => 'Präsidentin'],
             ['name' => 'Ben QQ', 'bereich' => 'Festwirtschaft QQ', 'rolle' => 'Ressortleitung'],
             ['name' => 'Cleo QQ', 'bereich' => 'Leitung', 'rolle' => 'Vize'],
@@ -312,5 +312,74 @@ class WebseitePruefungTest extends OkTestCase
         $this->assertSame(2, substr_count($seite, 'data-bereich'));
         $this->assertTrue(strpos($seite, '>Leitung</h3>') < strpos($seite, 'Cleo QQ'));
         $this->assertTrue(strpos($seite, 'Cleo QQ') < strpos($seite, '>Festwirtschaft QQ</h3>'));
+        // Ohne Gliederung: keine Zwischentitel, Bereich bei der Person
+        $this->speichern($t, ['titel' => 'Unser OK', 'spalten' => 4, 'form' => 'hoch', 'gruppieren' => 0, 'personen' => [['name' => 'Dora QQ', 'bereich' => 'Spielbetrieb', 'rolle' => 'Schiedsrichter']]]);
+        auth()->logout();
+        $seite = $this->get('/infos')->assertSee('Dora QQ')->assertSee('Spielbetrieb')->getContent();
+        $this->assertSame(0, substr_count($seite, 'data-bereich'));
+        // Wer in zwei Ressorts ist, erscheint einmal
+        $r2 = \App\Models\Ressort::create(['name' => 'Spielbetrieb QQ', 'kuerzel' => 'SB', 'sortierung' => 20]);
+        $r2->mitglieder()->attach($leiterin->id, ['rolle' => 'mitglied']);
+        $this->assertCount(1, \App\Support\Bausteine::teamAusTool()->where('name', $leiterin->name));
+    }
+
+    public function test_realistische_eingaben(): void
+    {
+        // Links wie getippt
+        $this->assertSame('https://www.verein.ch/anmeldung', Textformat::linkNormalisieren('www.verein.ch/anmeldung'));
+        $this->assertSame('https://verein.ch', Textformat::linkNormalisieren('verein.ch'));
+        $this->assertSame('mailto:ok@verein.ch', Textformat::linkNormalisieren('ok@verein.ch'));
+        $this->assertSame('/infos#anfahrt', Textformat::linkNormalisieren('/infos#anfahrt'));
+        $this->assertSame('javascript:alert(1)', Textformat::linkNormalisieren('javascript:alert(1)'));
+        $h = $this->block('infos', 'hero');
+        $this->speichern($h, ['titel' => 'Hallencup', 'text' => "Zeile eins\nZeile zwei", 'knopf_text' => 'Anmelden', 'knopf_link' => 'www.verein.ch/anmeldung', 'hoehe' => 'normal'])->assertSessionHasNoErrors();
+        $this->assertSame('https://www.verein.ch/anmeldung', $h->fresh()->wert('knopf_link'));
+        $this->speichern($h, ['titel' => 'Hallencup', 'knopf_text' => 'X', 'knopf_link' => 'javascript:alert(1)', 'hoehe' => 'normal'])->assertSessionHasErrors('daten.knopf_link');
+
+        // Text aus Word: pt, Farbnamen, Hintergrund, Tabelle bleiben
+        $t = $this->block('infos', 'text');
+        $this->speichern($t, ['text' => '<p><span style="font-size:16pt;color:red;background:yellow">Wichtig</span></p><table><tbody><tr><th><p>Kat</p></th><th><p>Anpfiff</p></th></tr><tr><td><p>F</p></td><td><p>09.00</p></td></tr></tbody></table><p></p>'])->assertSessionHasNoErrors();
+        $text = $t->fresh()->wert('text');
+        $this->assertStringContainsString('font-size: 21px; color: red; background-color: yellow', $text);
+        $this->assertStringContainsString('<th><p>Anpfiff</p></th>', $text);
+        $this->assertStringEndsWith('</table>', $text);
+
+        // Tabelle aus Excel (Tabulatoren)
+        $this->assertSame([['Kategorie', 'Anpfiff'], ['Junioren F', '09:00']], Bausteine::tabelle("Kategorie\tAnpfiff\nJunioren F\t09:00"));
+
+        // Startseite ohne eigenen Titel, Banner mit Zeilenumbruch
+        $s = $this->block('start', 'titel');
+        auth()->logout();
+        $this->get('/')->assertSee('Raiffeisen-Hallencup')->assertDontSee('>Turniere</h1>', false);
+        $this->get('/infos')->assertSee('whitespace-pre-line', false);
+    }
+
+    public function test_karte_sucht_ort_und_countdown_am_turniertag(): void
+    {
+        config(['services.karte.suche' => true]);
+        \Illuminate\Support\Facades\Http::fake(['nominatim.openstreetmap.org/*' => \Illuminate\Support\Facades\Http::response([['lat' => '47.6012', 'lon' => '9.2545']])]);
+        $k = $this->block('infos', 'karte');
+        $this->speichern($k, ['quelle' => 'adresse', 'name' => 'Turnhalle QQ', 'adresse' => 'Schulstrasse 1, 8595 Altnau'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/infos')->assertSee('marker=47.6012,9.2545', false);
+        $this->get('/infos');
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        // Am Turniertag: Hinweis statt leerem Baustein
+        $halle = \App\Models\Halle::create(['name' => 'Halle QQ', 'ort' => 'Altnau', 'adresse' => 'Schulweg 1']);
+        \App\Models\Ausgabe::create(['turnier_id' => \App\Models\Turnier::where('kurz', 'DEZ')->value('id'), 'halle_id' => $halle->id, 'saison' => '2030/31', 'titel' => 'Dez QQ',
+            'datum_von' => today(), 'datum_bis' => today()->addDay(), 'status' => 'planung', 'auf_webseite' => true]);
+        $c = $this->block('infos', 'countdown');
+        $this->speichern($c, ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes']);
+        auth()->logout();
+        $this->get('/infos')->assertSee('Heute wird gespielt');
+    }
+
+    public function test_zu_grosse_dateien_ergeben_meldung(): void
+    {
+        $b = $this->block('infos', 'galerie');
+        $antwort = $this->actingAs($this->admin())->call('POST', route('admin.webseite.block.speichern', $b), [], [], [], ['CONTENT_LENGTH' => 4 * 1024 * 1024 * 1024, 'HTTP_REFERER' => url('/infos?gestalten=1')]);
+        $antwort->assertRedirect(url('/infos?gestalten=1&zu_gross=1'));
+        $this->actingAs($this->admin())->get('/infos?gestalten=1&zu_gross=1')->assertSee(Bausteine::ZU_GROSS);
     }
 }

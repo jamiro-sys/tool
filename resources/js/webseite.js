@@ -2,6 +2,8 @@
 import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import { texteditor } from './texteditor';
+import './linkpruefung';
+import './bildverkleinern';
 import './dateigrenze';
 
 /* Grossansicht der Galerie: Pfeiltasten, Esc, Wischen */

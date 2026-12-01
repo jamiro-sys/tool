@@ -53,6 +53,21 @@ class BausteinController extends Controller
 
     public function speichern(Request $request, WebseiteBlock $block)
     {
+        // Links wie getippt annehmen (www.verein.ch, name@verein.ch)
+        $daten = (array) $request->input('daten', []);
+        foreach (['link', 'knopf_link'] as $k) {
+            if (isset($daten[$k]) && is_string($daten[$k])) {
+                $daten[$k] = \App\Support\Textformat::linkNormalisieren($daten[$k]);
+            }
+        }
+        foreach (['knoepfe', 'eintraege'] as $liste) {
+            foreach ((array) ($daten[$liste] ?? []) as $i => $e) {
+                if (is_array($e) && isset($e['link']) && is_string($e['link'])) {
+                    $daten[$liste][$i]['link'] = \App\Support\Textformat::linkNormalisieren($e['link']);
+                }
+            }
+        }
+        $request->merge(['daten' => $daten]);
         $eingabe = $request->validate(Bausteine::regeln($block->typ) + [
             'hintergrund' => ['nullable', Rule::in(array_keys(Bausteine::HINTERGRUENDE))],
             'breite' => ['nullable', Rule::in(array_keys(Bausteine::BREITEN))],

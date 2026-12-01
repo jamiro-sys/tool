@@ -14,6 +14,8 @@
                 @endforeach
             </ul>
         </div>
+    @else
+        <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">{{ \App\Support\Bausteine::text($b, 'leer') }}</p>
     @endif
 @else
     @php $haupt = $sponsoren->where('hauptsponsor', true); $weitere = $sponsoren->where('hauptsponsor', false); @endphp

@@ -67,6 +67,7 @@ class WebseiteController extends Controller
 
     public function ankuendigung(Request $request)
     {
+        $request->merge(['link' => \App\Support\Textformat::linkNormalisieren($request->input('link'))]);
         $daten = $request->validate([
             'text' => ['nullable', 'string', 'max:200', 'required_if:aktiv,1'],
             'link' => ['nullable', 'string', 'max:300', 'regex:'.\App\Support\Textformat::LINK_MUSTER],
@@ -210,6 +211,10 @@ class WebseiteController extends Controller
 
     public function sponsor(Request $request, ?Sponsor $sponsor = null)
     {
+        if (filled($request->input('url')) && ! str_starts_with((string) $request->input('url'), 'mailto:')) {
+            $url = \App\Support\Textformat::linkNormalisieren($request->input('url'));
+            $request->merge(['url' => str_starts_with($url, 'mailto:') ? $request->input('url') : $url]);
+        }
         $daten = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'url' => ['nullable', 'url:http,https', 'max:300'],
