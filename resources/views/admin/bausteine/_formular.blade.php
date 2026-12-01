@@ -21,6 +21,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Bildunterschrift', 'max' => 300])
         @include('admin.bausteine._feld', $p + ['k' => 'alt', 'label' => 'Beschreibung für Screenreader', 'max' => 200, 'hilfe' => 'Was ist zu sehen? Leer = Bildunterschrift.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'breite', 'label' => 'Grösse', 'optionen' => ['voll' => 'Ganze Bildschirmbreite (zugeschnitten)', 'breit' => 'Breit', 'schmal' => 'Schmal, ganzes Bild']])
+        @include('admin.bausteine._feld', $p + ['k' => 'link', 'label' => 'Link beim Antippen (freiwillig)', 'max' => 300, 'platzhalter' => 'https://, mailto: oder eine Seite wählen', 'liste' => true])
         @break
 
     @case('galerie')
@@ -69,7 +70,7 @@
             <template x-for="(k, n) in knoepfe" :key="n">
                 <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.5fr_auto_auto]">
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kt' + n">Knopftext</label><input :id="'b{{ $b->id }}_kt' + n" type="text" :name="'daten[knoepfe][' + n + '][text]'" x-model="k.text" maxlength="40" class="feld" placeholder="z.B. Jetzt anmelden"></div>
-                    <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt" list="webseite-links"></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_ks' + n">Farbe</label><select :id="'b{{ $b->id }}_ks' + n" :name="'daten[knoepfe][' + n + '][stil]'" x-model="k.stil" class="feld"><option value="rot">Rot</option><option value="nacht">Nachtblau</option><option value="rahmen">Rahmen</option></select></div>
                     <button type="button" class="knopf-leise knopf-klein self-end" x-on:click="knoepfe.splice(n, 1)" aria-label="Knopf entfernen"><x-icon name="x" class="h-4 w-4" /></button>
                 </div>
@@ -78,6 +79,26 @@
             @if ($alt) @foreach ($errors->get('daten.knoepfe.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
         </div>
         @include('admin.bausteine._wahl', $p + ['k' => 'ausrichtung', 'label' => 'Ausrichtung', 'optionen' => ['links' => 'Links', 'mitte' => 'Mitte']])
+        @break
+
+    @case('links')
+        @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120, 'platzhalter' => 'z.B. Nützliche Links'])
+        @php $eintraege = $alt ? array_values((array) old('daten.eintraege', [])) : (array) $b->wert('eintraege', []); @endphp
+        <div class="sm:col-span-2" x-data="{ links: {{ \Illuminate\Support\Js::from(array_values($eintraege ?: [['text' => '', 'link' => '', 'info' => '']])) }} }">
+            <template x-for="(l, n) in links" :key="n">
+                <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.4fr_auto]">
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_lt' + n">Text</label><input :id="'b{{ $b->id }}_lt' + n" type="text" :name="'daten[eintraege][' + n + '][text]'" x-model="l.text" maxlength="80" class="feld" placeholder="z.B. Spielplan auf turnieragenda.ch"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_ll' + n">Link</label><input :id="'b{{ $b->id }}_ll' + n" type="text" :name="'daten[eintraege][' + n + '][link]'" x-model="l.link" maxlength="300" class="feld" placeholder="https://, mailto: oder eine Seite wählen" list="webseite-links"></div>
+                    <div class="flex items-end gap-1">
+                        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && links.splice(n - 1, 0, links.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
+                        <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="links.splice(n, 1)" aria-label="Link entfernen"><x-icon name="x" class="h-4 w-4" /></button>
+                    </div>
+                    <div class="sm:col-span-3"><label class="sr-only" :for="'b{{ $b->id }}_li' + n">Beschreibung</label><input :id="'b{{ $b->id }}_li' + n" type="text" :name="'daten[eintraege][' + n + '][info]'" x-model="l.info" maxlength="160" class="feld min-h-[36px] py-1 text-xs" placeholder="Kurze Beschreibung (freiwillig)"></div>
+                </div>
+            </template>
+            <button type="button" class="label flex items-center gap-1 text-rot" x-show="links.length < 30" x-on:click="links.push({ text: '', link: '', info: '' })"><x-icon name="plus" class="h-4 w-4" /> Link hinzufügen</button>
+            @if ($alt) @foreach ($errors->get('daten.eintraege.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
+        </div>
         @break
 
     @case('downloads')
@@ -148,7 +169,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 6, 'max' => 5000, 'hilfe' => $format, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._bild', $p + ['klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
-        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /kontakt'])
+        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /kontakt', 'liste' => true])
         @break
 
     @case('hero')
@@ -157,7 +178,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'art' => 'textarea', 'zeilen' => 2, 'max' => 120])
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Kurzer Text', 'art' => 'textarea', 'zeilen' => 2, 'max' => 500, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
-        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /spielplan'])
+        @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'https:// oder /spielplan', 'liste' => true])
         @include('admin.bausteine._wahl', $p + ['k' => 'hoehe', 'label' => 'Höhe', 'optionen' => ['normal' => 'Normal', 'gross' => 'Gross']])
         <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine nachtblaue Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
         @break

@@ -26,6 +26,7 @@ class Bausteine
         'galerie' => ['Bildergalerie', 'Viele Fotos im Raster, gross ansehen und wischen.', 'galerie'],
         'video' => ['Video', 'YouTube- oder Vimeo-Video, lädt erst nach einem Klick.', 'video'],
         'knopf' => ['Knöpfe', 'Bis zu vier Knöpfe, z. B. Anmelden oder Spielplan.', 'knopf'],
+        'links' => ['Links', 'Liste mit Links, z. B. Verband, Anmeldung, Partner, Fotos.', 'links'],
         'downloads' => ['Downloads', 'Dateien aus der Dateiablage zum Herunterladen.', 'download'],
         'tabelle' => ['Tabelle', 'Einfache Tabelle, z. B. Spielzeiten oder Kategorien.', 'tabelle'],
         'karte' => ['Karte', 'Halle oder Adresse mit Karte von OpenStreetMap.', 'karte'],
@@ -44,6 +45,15 @@ class Bausteine
 
     public const BREITEN = ['voll' => 'Ganze Zeile', 'halb' => 'Halbe Zeile (am PC)'];
 
+    /** Adressen dieser Webseite fuer die Linkauswahl im Editor: Pfad => Name. */
+    public static function seitenLinks(): array
+    {
+        $fest = Webseite::festeReiter()->mapWithKeys(fn ($r) => [parse_url(route($r['route']), PHP_URL_PATH) ?: '/' => $r['name']]);
+        $eigene = \App\Models\WebseiteSeite::orderBy('sortierung')->get()->mapWithKeys(fn ($s) => ['/'.$s->slug => $s->titel]);
+
+        return $fest->merge($eigene)->all();
+    }
+
     /** Links: https, http, mailto oder eine Adresse dieser Webseite. */
     public const LINK = ['nullable', 'string', 'max:300', 'regex:#^(https?://[^\s<>"]+|mailto:[^\s<>"@]+@[^\s<>"]+|/[a-z0-9/_\-]*)$#i'];
 
@@ -53,10 +63,11 @@ class Bausteine
         return match ($typ) {
             'titel' => ['ueber' => '', 'titel' => '', 'text' => '', 'gross' => false],
             'text' => ['titel' => '', 'text' => '', 'akzent' => false],
-            'bild' => ['bild' => null, 'text' => '', 'alt' => '', 'breite' => 'breit'],
+            'bild' => ['bild' => null, 'text' => '', 'alt' => '', 'breite' => 'breit', 'link' => ''],
             'galerie' => ['titel' => '', 'spalten' => 3, 'bilder' => []],
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
+            'links' => ['titel' => '', 'eintraege' => []],
             'downloads' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => []],
             'tabelle' => ['titel' => '', 'inhalt' => '', 'kopfzeile' => true],
             'karte' => ['titel' => '', 'quelle' => 'adresse', 'name' => '', 'adresse' => '', 'lat' => '', 'lon' => ''],
@@ -86,7 +97,7 @@ class Bausteine
         return match ($typ) {
             'titel' => ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:3000'], 'daten.gross' => ['nullable', 'boolean']],
             'text' => $titel + ['daten.text' => ['nullable', 'string', 'max:20000'], 'daten.akzent' => ['nullable', 'boolean']],
-            'bild' => $bild + ['daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])]],
+            'bild' => $bild + ['daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])], 'daten.link' => self::LINK],
             'galerie' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
                 'daten.bilder.*.pos' => ['nullable', 'integer', 'min:0', 'max:9999'], 'daten.bilder.*.entfernen' => ['nullable', 'boolean'],
                 'neue_bilder' => ['nullable', 'array', 'max:40'], 'neue_bilder.*' => array_slice(WebseiteBild::REGELN, 1)],
@@ -97,6 +108,8 @@ class Bausteine
             }], 'daten.text' => ['nullable', 'string', 'max:300']],
             'knopf' => ['daten.knoepfe' => ['nullable', 'array', 'max:4'], 'daten.knoepfe.*.text' => ['nullable', 'string', 'max:40'], 'daten.knoepfe.*.link' => self::LINK,
                 'daten.knoepfe.*.stil' => ['nullable', Rule::in(['rot', 'nacht', 'rahmen'])], 'daten.ausrichtung' => ['required', Rule::in(['links', 'mitte'])]],
+            'links' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:30'], 'daten.eintraege.*.text' => ['nullable', 'string', 'max:80'], 'daten.eintraege.*.link' => self::LINK,
+                'daten.eintraege.*.info' => ['nullable', 'string', 'max:160']],
             'downloads' => $titel + ['daten.quelle' => ['required', Rule::in(['freigegeben', 'auswahl'])], 'daten.dokumente' => ['nullable', 'array'], 'daten.dokumente.*' => ['integer', 'exists:dokumente,id']],
             'tabelle' => $titel + ['daten.inhalt' => ['nullable', 'string', 'max:10000'], 'daten.kopfzeile' => ['nullable', 'boolean']],
             'karte' => $titel + ['daten.quelle' => ['required', Rule::in(['turniere', 'adresse'])], 'daten.name' => ['nullable', 'string', 'max:120'], 'daten.adresse' => ['nullable', 'string', 'max:300'],
@@ -120,6 +133,8 @@ class Bausteine
         'neue_bilder.max' => 'Höchstens 40 Bilder auf einmal hochladen.',
         'daten.knoepfe.*.link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
         'daten.knopf_link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
+        'daten.link.regex' => 'Der Link muss mit https://, mailto: oder / beginnen.',
+        'daten.eintraege.*.link.regex' => 'Jeder Link muss mit https://, mailto: oder / beginnen.',
         'daten.telefon.regex' => 'Die Telefonnummer darf nur Ziffern, Leerzeichen und + enthalten.',
         'daten.datum.required_if' => 'Bitte ein Datum wählen.',
     ];
@@ -133,7 +148,7 @@ class Bausteine
         $text = fn ($k) => trim((string) ($neu[$k] ?? ''));
         $bool = fn ($k) => filter_var($neu[$k] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'datum', 'zeit'] as $k) {
+        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'link', 'datum', 'zeit'] as $k) {
             if (array_key_exists($k, $d)) {
                 $d[$k] = $text($k);
             }
@@ -179,6 +194,11 @@ class Bausteine
             case 'knopf':
                 $d['knoepfe'] = collect((array) ($neu['knoepfe'] ?? []))->map(fn ($k) => ['text' => trim((string) ($k['text'] ?? '')), 'link' => trim((string) ($k['link'] ?? '')), 'stil' => in_array($k['stil'] ?? '', ['rot', 'nacht', 'rahmen'], true) ? $k['stil'] : 'rot'])
                     ->filter(fn ($k) => $k['text'] !== '' && $k['link'] !== '')->take(4)->values()->all();
+                break;
+            case 'links':
+                $d['eintraege'] = collect((array) ($neu['eintraege'] ?? []))->map(fn ($e) => ['text' => trim((string) ($e['text'] ?? '')), 'link' => trim((string) ($e['link'] ?? '')), 'info' => trim((string) ($e['info'] ?? ''))])
+                    ->filter(fn ($e) => $e['link'] !== '')->map(fn ($e) => $e + ['text' => ''])->map(fn ($e) => ['text' => $e['text'] !== '' ? $e['text'] : $e['link'], 'link' => $e['link'], 'info' => $e['info']])
+                    ->take(30)->values()->all();
                 break;
             case 'downloads':
                 $d['dokumente'] = Dokument::whereIn('id', (array) ($neu['dokumente'] ?? []))->where('typ', 'datei')->pluck('id')->map(fn ($i) => (int) $i)->all();
@@ -350,6 +370,7 @@ class Bausteine
             'galerie' => count((array) $b->wert('bilder', [])).' Bilder',
             'video' => ($v = self::video($t('url'))) ? $v['anbieter'].' '.$v['id'] : 'Noch kein Video',
             'knopf' => collect((array) $b->wert('knoepfe', []))->pluck('text')->implode(', ') ?: 'Noch keine Knöpfe',
+            'links' => ($n = count((array) $b->wert('eintraege', []))) ? $n.' '.($n === 1 ? 'Link' : 'Links').': '.collect((array) $b->wert('eintraege', []))->pluck('text')->implode(', ') : 'Noch keine Links',
             'downloads' => $b->wert('quelle') === 'freigegeben' ? 'Alle freigegebenen Dateien' : count((array) $b->wert('dokumente', [])).' Dateien',
             'tabelle' => count(self::tabelle($t('inhalt'))).' Zeilen',
             'karte' => $b->wert('quelle') === 'turniere' ? 'Hallen der kommenden Turniere' : ($t('name') ?: $t('adresse')),
