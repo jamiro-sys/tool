@@ -18,8 +18,9 @@
 
     @case('bild')
         @include('admin.bausteine._bild', $p + ['klasse' => 'sm:col-span-2'])
-        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Bildunterschrift', 'max' => 300])
-        @include('admin.bausteine._feld', $p + ['k' => 'alt', 'label' => 'Beschreibung für Screenreader', 'max' => 200, 'hilfe' => 'Was ist zu sehen? Leer = Bildunterschrift.'])
+        @include('admin.bausteine._feld', $p + ['k' => 'name', 'label' => 'Unter dem Bild, fett (freiwillig)', 'max' => 120, 'platzhalter' => 'z.B. Name oder Titel'])
+        @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Unter dem Bild, darunter (freiwillig)', 'max' => 300, 'platzhalter' => 'z.B. Funktion oder Bildunterschrift'])
+        @include('admin.bausteine._feld', $p + ['k' => 'alt', 'label' => 'Beschreibung für Screenreader', 'max' => 200, 'hilfe' => 'Was ist zu sehen? Leer = Text unter dem Bild.'])
         @include('admin.bausteine._wahl', $p + ['k' => 'breite', 'label' => 'Grösse', 'optionen' => ['voll' => 'Ganze Bildschirmbreite (zugeschnitten)', 'breit' => 'Breit', 'schmal' => 'Schmal, ganzes Bild']])
         @include('admin.bausteine._feld', $p + ['k' => 'link', 'label' => 'Link beim Antippen (freiwillig)', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch, E-Mail oder eine Seite wählen', 'liste' => true])
         @break
@@ -31,6 +32,7 @@
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten', 'label' => 'Bilder pro Zeile am PC', 'optionen' => [2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'], 'hilfe' => 'Beim Mosaik ungefähr, je nach Hoch- und Querformat. Beim Karussell: Grösse der Vorschaubilder.'])
         <div class="contents" x-show="w.anzeige !== 'karussell'">
         @include('admin.bausteine._wahl', $p + ['k' => 'spalten_handy', 'label' => 'Bilder pro Zeile am Handy', 'optionen' => [1 => '1', 2 => '2', 3 => '3']])
+        @include('admin.bausteine._wahl', $p + ['k' => 'beschriftung', 'label' => 'Beschriftung', 'optionen' => ['unter' => 'Unter jedem Bild (z.B. Name und Funktion)', 'gross' => 'Nur in der Grossansicht']])
         </div>
         <div class="contents" x-show="w.anzeige === 'karussell'">
         @include('admin.bausteine._wahl', $p + ['k' => 'karussell_bild', 'label' => 'Bild im Karussell', 'optionen' => ['ganz' => 'Ganzes Bild zeigen (hoch und quer gemischt)', 'fuellen' => 'Fläche füllen (Ränder werden abgeschnitten)']])
@@ -40,7 +42,7 @@
         @php
             $altBilder = $alt ? (array) old('daten.bilder', []) : [];
             $galerie = collect((array) $b->wert('bilder', []))->values()->map(fn ($x, $i) => ['i' => $i, 'url' => \App\Support\WebseiteBild::url($x['pfad'] ?? null),
-                'text' => array_key_exists($i, $altBilder) ? (string) ($altBilder[$i]['text'] ?? '') : ($x['text'] ?? ''), 'weg' => (bool) ($altBilder[$i]['entfernen'] ?? false), 'pos' => (int) ($altBilder[$i]['pos'] ?? ($i + 1) * 10)])
+                'name' => array_key_exists($i, $altBilder) ? (string) ($altBilder[$i]['name'] ?? '') : ($x['name'] ?? ''), 'text' => array_key_exists($i, $altBilder) ? (string) ($altBilder[$i]['text'] ?? '') : ($x['text'] ?? ''), 'weg' => (bool) ($altBilder[$i]['entfernen'] ?? false), 'pos' => (int) ($altBilder[$i]['pos'] ?? ($i + 1) * 10)])
                 ->sortBy('pos')->values();
             $grenzen = \App\Support\Bausteine::uploadGrenzen();
         @endphp
@@ -53,7 +55,8 @@
                     <li class="flex gap-2 border border-nacht/10 bg-kreide p-2" :class="bild.weg && 'opacity-40'">
                         <img :src="bild.url" alt="" class="h-16 w-16 shrink-0 object-cover">
                         <div class="min-w-0 flex-1 space-y-1">
-                            <input type="text" :name="'daten[bilder][' + bild.i + '][text]'" x-model="bild.text" maxlength="300" class="feld min-h-[34px] py-1 text-xs" placeholder="Bildunterschrift" aria-label="Bildunterschrift">
+                            <input type="text" :name="'daten[bilder][' + bild.i + '][name]'" x-model="bild.name" maxlength="120" class="feld min-h-[34px] py-1 text-xs font-bold" placeholder="Fett, z.B. Name" aria-label="Beschriftung fett, z.B. Name">
+                            <input type="text" :name="'daten[bilder][' + bild.i + '][text]'" x-model="bild.text" maxlength="300" class="feld min-h-[34px] py-1 text-xs" placeholder="Darunter, z.B. Funktion" aria-label="Beschriftung darunter, z.B. Funktion">
                             <input type="hidden" :name="'daten[bilder][' + bild.i + '][pos]'" :value="(n + 1) * 10">
                             <input type="hidden" :name="'daten[bilder][' + bild.i + '][entfernen]'" :value="bild.weg ? 1 : 0">
                             <div class="flex items-center gap-1">
@@ -244,6 +247,8 @@
         @include('admin.bausteine._wahl', $p + ['k' => 'bild_seite', 'label' => 'Bild am PC', 'optionen' => ['rechts' => 'Rechts', 'links' => 'Links']])
         @include('admin.bausteine._feld', $p + ['k' => 'text', 'label' => 'Text', 'art' => 'textarea', 'zeilen' => 6, 'max' => 5000, 'hilfe' => $format, 'editor' => true, 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._bild', $p + ['klasse' => 'sm:col-span-2'])
+        @include('admin.bausteine._feld', $p + ['k' => 'bild_name', 'label' => 'Unter dem Bild, fett (freiwillig)', 'max' => 120, 'platzhalter' => 'z.B. Name oder Titel'])
+        @include('admin.bausteine._feld', $p + ['k' => 'bild_text', 'label' => 'Unter dem Bild, darunter (freiwillig)', 'max' => 300, 'platzhalter' => 'z.B. Funktion oder Bildunterschrift'])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /kontakt', 'liste' => true])
         @break

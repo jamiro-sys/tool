@@ -265,9 +265,9 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
 @media (min-width: 640px) { .galerie-raster { grid-template-columns: repeat(min(var(--n), 3), minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .galerie-raster { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
 /* Mosaik: Reihen fuellen die Breite (flex-grow nach Seitenverhaeltnis), letzte Reihe wird nicht gestreckt */
-.galerie-mosaik { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.galerie-mosaik { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.5rem; }
 .galerie-mosaik > li { flex-grow: calc(var(--r) * 100); flex-basis: calc(var(--hh) * var(--r)); }
-.galerie-mosaik > li > button { height: 100%; }
+.galerie-mosaik > li > figure > button { display: block; }
 .galerie-mosaik::after { content: ''; flex-grow: 1000000; }
 @media (min-width: 640px) { .galerie-mosaik > li { flex-basis: calc(var(--h) * var(--r) * 0.8); } }
 @media (min-width: 1024px) { .galerie-mosaik > li { flex-basis: calc(var(--h) * var(--r)); } }
