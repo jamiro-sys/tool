@@ -7,7 +7,10 @@
 @if ($url || $titel !== '' || $text !== '')
     <div class="grid items-center gap-6 md:grid-cols-2 md:gap-10" data-spalten>
         @if ($url)
-            <img src="{{ $url }}" alt="{{ $titel }}" loading="lazy" class="w-full object-cover {{ $b->wert('bild_seite') === 'rechts' ? 'md:order-2' : '' }}">
+            <figure class="{{ $b->wert('bild_seite') === 'rechts' ? 'md:order-2' : '' }}">
+                <img src="{{ $url }}" alt="{{ trim($b->wert('bild_name').' '.$b->wert('bild_text')) ?: $titel }}" loading="lazy" class="w-full object-cover">
+                @include('webseite.bausteine._beschriftung', ['name' => $b->wert('bild_name'), 'text' => $b->wert('bild_text')])
+            </figure>
         @endif
         <div class="{{ $url ? '' : 'md:col-span-2' }}">
             @if ($titel !== '')<h2 class="titel text-2xl sm:text-3xl">{{ $titel }}</h2>@endif

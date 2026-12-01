@@ -245,8 +245,8 @@ class Bausteine
         return match ($typ) {
             'titel' => ['ueber' => '', 'titel' => '', 'text' => '', 'gross' => false],
             'text' => ['titel' => '', 'text' => '', 'akzent' => false],
-            'bild' => ['bild' => null, 'text' => '', 'alt' => '', 'breite' => 'breit', 'link' => ''],
-            'galerie' => ['titel' => '', 'anzeige' => 'raster', 'spalten' => 3, 'spalten_handy' => 2, 'auto' => false, 'karussell_bild' => 'ganz', 'bilder' => []],
+            'bild' => ['bild' => null, 'name' => '', 'text' => '', 'alt' => '', 'breite' => 'breit', 'link' => ''],
+            'galerie' => ['titel' => '', 'anzeige' => 'raster', 'spalten' => 3, 'spalten_handy' => 2, 'auto' => false, 'karussell_bild' => 'ganz', 'beschriftung' => 'unter', 'bilder' => []],
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
             'links' => ['titel' => '', 'eintraege' => []],
@@ -257,7 +257,7 @@ class Bausteine
             'countdown' => ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes', 'datum' => '', 'zeit' => '', 'unterzeile_art' => 'auto', 'unterzeile' => ''],
             'sponsoren' => ['titel' => '', 'anzeige' => 'band'],
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
-            'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
+            'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_name' => '', 'bild_text' => '', 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
             'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal'],
             'team' => ['titel' => '', 'spalten' => 4, 'spalten_handy' => 2, 'form' => 'hoch', 'gruppieren' => false, 'personen' => []],
             'faq' => ['titel' => '', 'eintraege' => []],
@@ -280,9 +280,9 @@ class Bausteine
         return match ($typ) {
             'titel' => ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:30000'], 'daten.gross' => ['nullable', 'boolean']],
             'text' => $titel + ['daten.text' => ['nullable', 'string', 'max:100000'], 'daten.akzent' => ['nullable', 'boolean']],
-            'bild' => $bild + ['daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])], 'daten.link' => self::LINK],
+            'bild' => $bild + ['daten.name' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:300'], 'daten.alt' => ['nullable', 'string', 'max:200'], 'daten.breite' => ['required', Rule::in(['voll', 'breit', 'schmal'])], 'daten.link' => self::LINK],
             'galerie' => $titel + ['daten.anzeige' => ['nullable', Rule::in(['raster', 'mosaik', 'karussell'])], 'daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6])],
-                'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.auto' => ['nullable', 'boolean'], 'daten.karussell_bild' => ['nullable', Rule::in(['fuellen', 'ganz'])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
+                'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.auto' => ['nullable', 'boolean'], 'daten.karussell_bild' => ['nullable', Rule::in(['fuellen', 'ganz'])], 'daten.beschriftung' => ['nullable', Rule::in(['unter', 'gross'])], 'daten.bilder' => ['nullable', 'array'], 'daten.bilder.*.name' => ['nullable', 'string', 'max:120'], 'daten.bilder.*.text' => ['nullable', 'string', 'max:300'],
                 'daten.bilder.*.pos' => ['nullable', 'integer', 'min:0', 'max:9999'], 'daten.bilder.*.entfernen' => ['nullable', 'boolean'],
                 'neue_bilder' => ['nullable', 'array', 'max:40'], 'neue_bilder.*' => array_slice(WebseiteBild::REGELN, 1)],
             'video' => $titel + ['daten.url' => ['nullable', 'string', 'max:300', function (string $a, mixed $wert, Closure $fehler) {
@@ -305,7 +305,7 @@ class Bausteine
                 'daten.unterzeile_art' => ['nullable', Rule::in(['auto', 'eigen', 'keine'])], 'daten.unterzeile' => ['nullable', 'string', 'max:200']],
             'sponsoren' => $titel + ['daten.anzeige' => ['required', Rule::in(['gross', 'band'])]],
             'kontakt' => $titel + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.email' => ['nullable', 'email', 'max:150'], 'daten.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/']],
-            'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
+            'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_name' => ['nullable', 'string', 'max:120'], 'daten.bild_text' => ['nullable', 'string', 'max:300'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
                 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
             'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])], 'daten.gruppieren' => ['nullable', 'boolean'],
@@ -380,7 +380,7 @@ class Bausteine
         $text = fn ($k) => trim((string) ($neu[$k] ?? ''));
         $bool = fn ($k) => filter_var($neu[$k] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'link', 'datum', 'zeit', 'unterzeile'] as $k) {
+        foreach (['titel', 'ueber', 'text', 'alt', 'url', 'inhalt', 'name', 'adresse', 'email', 'telefon', 'knopf_text', 'knopf_link', 'link', 'datum', 'zeit', 'unterzeile', 'bild_name', 'bild_text'] as $k) {
             if (array_key_exists($k, $d)) {
                 $d[$k] = $text($k);
             }
@@ -390,7 +390,7 @@ class Bausteine
                 $d[$k] = $bool($k);
             }
         }
-        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form', 'karussell_bild'] as $k) {
+        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form', 'karussell_bild', 'beschriftung'] as $k) {
             if (array_key_exists($k, $d) && isset($neu[$k])) {
                 $d[$k] = (string) $neu[$k];
             }
@@ -425,16 +425,16 @@ class Bausteine
 
                         continue;
                     }
-                    $bilder[] = ['pfad' => $b['pfad'], 'text' => array_key_exists('text', $f) ? trim((string) $f['text']) : ($b['text'] ?? ''), 'pos' => (int) ($f['pos'] ?? ($i + 1) * 10)];
+                    $bilder[] = ['pfad' => $b['pfad'], 'name' => array_key_exists('name', $f) ? trim((string) $f['name']) : ($b['name'] ?? ''), 'text' => array_key_exists('text', $f) ? trim((string) $f['text']) : ($b['text'] ?? ''), 'pos' => (int) ($f['pos'] ?? ($i + 1) * 10)];
                 }
                 usort($bilder, fn ($a, $b) => $a['pos'] <=> $b['pos']);
                 foreach ((array) $request->file('neue_bilder', []) as $datei) {
                     if (count($bilder) >= 120) {
                         break;
                     }
-                    $bilder[] = ['pfad' => WebseiteBild::speichern($datei), 'text' => '', 'pos' => 0];
+                    $bilder[] = ['pfad' => WebseiteBild::speichern($datei), 'name' => '', 'text' => '', 'pos' => 0];
                 }
-                $d['bilder'] = array_map(fn ($b) => ['pfad' => $b['pfad'], 'text' => $b['text']], $bilder);
+                $d['bilder'] = array_map(fn ($b) => ['pfad' => $b['pfad'], 'name' => $b['name'], 'text' => $b['text']], $bilder);
                 break;
             case 'knopf':
                 $d['knoepfe'] = collect((array) ($neu['knoepfe'] ?? []))->map(fn ($k) => ['text' => trim((string) ($k['text'] ?? '')), 'link' => trim((string) ($k['link'] ?? '')), 'stil' => in_array($k['stil'] ?? '', ['rot', 'nacht', 'rahmen'], true) ? $k['stil'] : 'rot'])
@@ -724,7 +724,7 @@ class Bausteine
         $s = match ($b->typ) {
             'titel' => $t('titel') ?: 'Name der Seite',
             'text' => $t('titel') ?: Textformat::nurText($t('text')),
-            'bild' => $b->wert('bild') ? ($t('text') ?: 'Bild') : 'Noch kein Bild',
+            'bild' => $b->wert('bild') ? ($t('name') ?: $t('text') ?: 'Bild') : 'Noch kein Bild',
             'galerie' => count((array) $b->wert('bilder', [])).' Bilder, '.(['raster' => 'Raster', 'mosaik' => 'Mosaik', 'karussell' => 'Karussell'][$b->wert('anzeige', 'raster')] ?? 'Raster'),
             'video' => ($v = self::video($t('url'))) ? $v['anbieter'].' '.$v['id'] : 'Noch kein Video',
             'knopf' => collect((array) $b->wert('knoepfe', []))->pluck('text')->implode(', ') ?: 'Noch keine Knöpfe',

@@ -382,4 +382,55 @@ class WebseitePruefungTest extends OkTestCase
         $antwort->assertRedirect(url('/infos?gestalten=1&zu_gross=1'));
         $this->actingAs($this->admin())->get('/infos?gestalten=1&zu_gross=1')->assertSee(Bausteine::ZU_GROSS);
     }
+
+    public function test_bildbeschriftung_name_und_funktion_unter_den_bildern(): void
+    {
+        Storage::fake('local');
+        $g = $this->block('infos', 'galerie');
+        $this->speichern($g, ['anzeige' => 'raster', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('a.jpg', 600, 800), UploadedFile::fake()->image('b.jpg', 600, 800)]])->assertSessionHasNoErrors();
+        // Name und Funktion eintragen, Reihenfolge tauschen: Beschriftung wandert mit
+        $this->speichern($g, ['anzeige' => 'raster', 'spalten' => 4, 'bilder' => [
+            ['name' => 'Anna QQ', 'text' => 'Präsidentin', 'pos' => 20],
+            ['name' => '<b>Ben QQ</b>', 'text' => '', 'pos' => 10],
+        ]])->assertSessionHasNoErrors();
+        $bilder = $g->fresh()->wert('bilder');
+        $this->assertSame(['&lt;b&gt;Ben QQ&lt;/b&gt;', 'Anna QQ'], array_map(fn ($x) => e($x['name']), $bilder));
+        $this->assertSame('Präsidentin', $bilder[1]['text']);
+        auth()->logout();
+        $html = $this->get('/infos')->getContent();
+        $this->assertSame(2, substr_count($html, 'data-bild-name'));
+        $this->assertSame(1, substr_count($html, 'data-bild-text'));
+        $this->assertStringContainsString('&lt;b&gt;Ben QQ&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('<b>Ben QQ</b>', $html);
+        $this->assertStringContainsString('alt="Anna QQ Präsidentin"', $html);
+        $this->assertStringContainsString('row-gap: 1.25rem', $html);
+
+        // Mosaik und Karussell zeigen sie ebenfalls unter dem Bild
+        foreach (['mosaik', 'karussell'] as $art) {
+            $this->speichern($g, ['anzeige' => $art, 'spalten' => 4])->assertSessionHasNoErrors();
+            auth()->logout();
+            $this->assertSame(2, substr_count($this->get('/infos')->getContent(), 'data-bild-name'), $art);
+        }
+        // Nur in der Grossansicht: keine Beschriftung unter den Bildern
+        $this->speichern($g, ['anzeige' => 'raster', 'spalten' => 4, 'beschriftung' => 'gross'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $html = $this->get('/infos')->getContent();
+        $this->assertStringNotContainsString('data-beschriftung', $html);
+        $this->assertStringContainsString('Anna QQ', $html);
+        $this->speichern($g, ['anzeige' => 'raster', 'spalten' => 4, 'beschriftung' => 'oben'])->assertSessionHasErrors('daten.beschriftung');
+
+        // Einzelbild und Zwei Spalten (z. B. Über uns)
+        $e = $this->block('infos', 'bild');
+        $this->speichern($e, ['name' => 'Clara QQ', 'text' => 'Leitung Festwirtschaft', 'breite' => 'schmal'], ['bild' => UploadedFile::fake()->image('c.jpg', 600, 800)])->assertSessionHasNoErrors();
+        $z = $this->block('infos', 'spalten');
+        $this->speichern($z, ['titel' => 'Über uns', 'text' => 'Wir sind das OK.', 'bild_seite' => 'links', 'bild_name' => 'Das OK QQ', 'bild_text' => 'Saison 2026/27'], ['bild' => UploadedFile::fake()->image('d.jpg', 800, 600)])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/infos')->assertSeeInOrder(['Clara QQ', 'Leitung Festwirtschaft'])->assertSeeInOrder(['Das OK QQ', 'Saison 2026/27'])
+            ->assertSee('alt="Das OK QQ Saison 2026/27"', false);
+        // Ohne Angaben keine leere Beschriftung
+        $this->speichern($e, ['name' => '', 'text' => '', 'breite' => 'schmal'])->assertSessionHasNoErrors();
+        $this->speichern($z, ['titel' => 'Über uns', 'bild_seite' => 'links', 'bild_name' => '', 'bild_text' => ''])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->assertStringNotContainsString('data-beschriftung', $this->get('/infos')->getContent());
+    }
 }
