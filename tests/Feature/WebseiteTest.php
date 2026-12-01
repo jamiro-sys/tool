@@ -8,6 +8,7 @@ use App\Models\Halle;
 use App\Models\Sponsor;
 use App\Models\Turnier;
 use App\Models\Verknuepfung;
+use App\Models\WebseiteBlock;
 use App\Models\WebseiteSeite;
 use App\Support\Textformat;
 use Illuminate\Http\UploadedFile;
@@ -75,11 +76,13 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($this->person('mitglied'))->get(route('admin.webseite'))->assertForbidden();
         $this->actingAs($admin)->get(route('admin.webseite'))->assertOk()->assertSee('Webseite ansehen');
 
-        // Texte
-        $this->actingAs($admin)->post(route('admin.webseite.texte'), ['begruessung' => 'Willkommen QQ', 'festwirtschaft' => 'Grill ab 9 Uhr', 'email' => 'ok@example.ch'])->assertRedirect();
+        // Texte stehen in Bausteinen
+        $titel = WebseiteBlock::where('seite', 'start')->where('typ', 'titel')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $titel), ['daten' => ['ueber' => 'FC Münsterlingen', 'titel' => 'Raiffeisen-Hallencup', 'text' => 'Willkommen QQ', 'gross' => 1]])->assertRedirect();
+        $kontakt = WebseiteBlock::where('seite', 'kontakt')->where('typ', 'kontakt')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $kontakt), ['daten' => ['text' => 'Grill ab 9 Uhr', 'email' => 'ok@example.ch']])->assertSessionHasNoErrors();
         $this->get(route('webseite.start'))->assertSee('Willkommen QQ');
-        $this->get(route('webseite.infos'))->assertSee('Grill ab 9 Uhr');
-        $this->get(route('webseite.kontakt'))->assertSee('mailto:ok@example.ch', false);
+        $this->get(route('webseite.kontakt'))->assertSee('mailto:ok@example.ch', false)->assertSee('Grill ab 9 Uhr');
 
         // Turnier verstecken
         $a = $this->turnier();
@@ -114,7 +117,13 @@ class WebseiteTest extends OkTestCase
     {
         $m = $this->person('mitglied');
         $a = $this->turnier();
-        $this->actingAs($m)->post(route('admin.webseite.texte'), ['begruessung' => 'Hack'])->assertForbidden();
+        $block = WebseiteBlock::where('seite', 'start')->firstOrFail();
+        $this->actingAs($m)->post(route('admin.webseite.block.neu'), ['seite' => 'start', 'typ' => 'text'])->assertForbidden();
+        $this->actingAs($m)->post(route('admin.webseite.block.speichern', $block), ['daten' => ['titel' => 'Hack']])->assertForbidden();
+        $this->actingAs($m)->delete(route('admin.webseite.block.loeschen', $block))->assertForbidden();
+        $this->actingAs($m)->get(route('admin.webseite.editor', 'start'))->assertForbidden();
+        $this->actingAs($m)->post(route('admin.webseite.kopf'), ['zeile2' => 'Hack'])->assertForbidden();
+        $this->assertNotNull($block->fresh());
         $this->actingAs($m)->post(route('admin.webseite.turnier', $a), ['auf_webseite' => 0])->assertForbidden();
         $this->actingAs($m)->post(route('admin.webseite.sponsor'), ['name' => 'X'])->assertForbidden();
         $this->assertTrue($a->fresh()->auf_webseite);
@@ -154,23 +163,31 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($admin)->get('/internes-hallenturnier')->assertOk()->assertSee('Vorschau');
         auth()->logout();
 
-        // Fuellen, Bild und Download, einschalten
+        // Einschalten, dann Text, Bild und Download als Bausteine
         Storage::disk('local')->put('dokumente/plan.pdf', '%PDF-1.4 qq');
         $d = Dokument::create(['titel' => 'Spielplan intern', 'typ' => 'datei', 'pfad' => 'dokumente/plan.pdf', 'mime' => 'application/pdf', 'user_id' => $admin->id]);
         $this->get(route('webseite.download', $d))->assertNotFound();
         $this->actingAs($admin)->post(route('admin.webseite.seite.speichern', $seite), [
-            'titel' => 'Internes Hallenturnier', 'slug' => 'internes-hallenturnier', 'inhalt' => "## Wann\nSamstag", 'sichtbar' => 1, 'sortierung' => 25,
-            'bild' => UploadedFile::fake()->image('foto.jpg', 3000, 1500), 'dokumente' => [$d->id],
+            'titel' => 'Internes Hallenturnier', 'slug' => 'internes-hallenturnier', 'sichtbar' => 1, 'sortierung' => 25,
         ])->assertSessionHasNoErrors();
         $seite->refresh();
         $this->assertTrue($seite->sichtbar);
-        $this->assertStringEndsWith('.jpg', $seite->bild_pfad);
+        $k = 'seite-'.$seite->id;
+        foreach (['text', 'bild', 'downloads'] as $typ) {
+            $this->actingAs($admin)->post(route('admin.webseite.block.neu'), ['seite' => $k, 'typ' => $typ])->assertRedirect();
+        }
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', WebseiteBlock::where('seite', $k)->where('typ', 'text')->first()), ['daten' => ['text' => "## Wann\nSamstag"]])->assertSessionHasNoErrors();
+        $bild = WebseiteBlock::where('seite', $k)->where('typ', 'bild')->first();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $bild), ['daten' => ['breite' => 'breit'], 'bild' => UploadedFile::fake()->image('foto.jpg', 3000, 1500)])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', WebseiteBlock::where('seite', $k)->where('typ', 'downloads')->first()), ['daten' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => [$d->id]]])->assertSessionHasNoErrors();
+        $pfad = $bild->fresh()->wert('bild');
+        $this->assertStringEndsWith('.jpg', $pfad);
         // Bild wurde auf hoechstens 2000 px verkleinert
-        $this->assertSame(2000, getimagesizefromstring(Storage::disk('local')->get($seite->bild_pfad))[0]);
+        $this->assertSame(2000, getimagesizefromstring(Storage::disk('local')->get($pfad))[0]);
         auth()->logout();
 
-        $this->get('/internes-hallenturnier')->assertOk()->assertSee('<h3>Wann</h3>', false)->assertSee('Spielplan intern')->assertSee(route('webseite.bild', basename($seite->bild_pfad)));
-        $this->get(route('webseite.bild', basename($seite->bild_pfad)))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/internes-hallenturnier')->assertOk()->assertSee('<h3>Wann</h3>', false)->assertSee('Spielplan intern')->assertSee(route('webseite.bild', basename($pfad)));
+        $this->get(route('webseite.bild', basename($pfad)))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('webseite.download', $d))->assertOk();
         // Reiter steht zwischen Spielplan (20) und Infos (30)
         $this->get(route('webseite.start'))->assertSeeInOrder(['Spielplan', 'Internes Hallenturnier', 'Infos']);
@@ -180,10 +197,13 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($admin)->post(route('admin.webseite.seite.speichern'), ['titel' => 'Admin'])->assertSessionHasErrors('slug');
         $this->actingAs($this->person('mitglied'))->post(route('admin.webseite.seite.speichern', $seite), ['titel' => 'X'])->assertForbidden();
 
-        // Loeschen
+        // Loeschen: Bausteine und Bilder gehen mit, die Datei in der Dateiablage bleibt
         $this->actingAs($admin)->delete(route('admin.webseite.seite.loeschen', $seite));
         $this->assertNull(WebseiteSeite::find($seite->id));
+        $this->assertSame(0, WebseiteBlock::where('seite', $k)->count());
+        Storage::disk('local')->assertMissing($pfad);
         $this->assertNotNull(Dokument::find($d->id));
+        $this->get(route('webseite.download', $d))->assertNotFound();
     }
 
     public function test_reiter_ankuendigung_titelbild(): void
@@ -210,13 +230,15 @@ class WebseiteTest extends OkTestCase
         auth()->logout();
         $this->get(route('webseite.spielplan'))->assertDontSee('data-ankuendigung', false);
 
-        // Titelbild
-        $this->actingAs($admin)->post(route('admin.webseite.titelbild'), ['bild' => UploadedFile::fake()->image('halle.png', 800, 400)])->assertSessionHasNoErrors();
+        // Titelbild ist ein Bild-Baustein ueber die ganze Breite
+        $this->actingAs($admin)->post(route('admin.webseite.block.neu'), ['seite' => 'start', 'typ' => 'bild']);
+        $bild = WebseiteBlock::where('seite', 'start')->where('typ', 'bild')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $bild), ['daten' => ['breite' => 'voll'], 'bild' => UploadedFile::fake()->image('halle.png', 800, 400)])->assertSessionHasNoErrors();
         auth()->logout();
-        $this->get(route('webseite.start'))->assertSee('data-titelbild', false);
-        $this->actingAs($admin)->post(route('admin.webseite.titelbild'), ['entfernen' => 1]);
+        $this->get(route('webseite.start'))->assertSee('data-bild="voll"', false);
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $bild), ['daten' => ['breite' => 'voll'], 'bild_entfernen' => 1]);
         auth()->logout();
-        $this->get(route('webseite.start'))->assertDontSee('data-titelbild', false);
+        $this->get(route('webseite.start'))->assertDontSee('data-bild="voll"', false);
     }
 
     public function test_favicon_und_gesundheitscheck(): void

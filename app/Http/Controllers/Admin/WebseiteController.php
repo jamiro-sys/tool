@@ -8,7 +8,9 @@ use App\Models\Ausgabe;
 use App\Models\Dokument;
 use App\Models\Einstellung;
 use App\Models\Sponsor;
+use App\Models\WebseiteBlock;
 use App\Models\WebseiteSeite;
+use App\Support\Bausteine;
 use App\Support\Webseite;
 use App\Support\WebseiteBild;
 use Illuminate\Support\Str;
@@ -22,22 +24,23 @@ class WebseiteController extends Controller
     public function index()
     {
         return view('admin.webseite', [
-            'texte' => collect(Webseite::TEXTE)->mapWithKeys(fn ($v, $k) => [$k => Webseite::text($k)]),
-            'email' => Webseite::email(),
             'turniere' => Ausgabe::with(['turnier', 'halle', 'verknuepfungen'])->orderByDesc('datum_von')->get(),
             'sponsoren' => Sponsor::reihenfolge()->get(),
             'dateien' => Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderByDesc('oeffentlich')->orderBy('titel')->get(),
             'festeReiter' => Webseite::festeReiter()->sortBy('sortierung'),
-            'seiten' => WebseiteSeite::withCount('dokumente')->orderBy('sortierung')->orderBy('titel')->get(),
+            'seiten' => WebseiteSeite::orderBy('sortierung')->orderBy('titel')->get(),
+            'alleSeiten' => Webseite::seiten(),
+            'anzahl' => WebseiteBlock::selectRaw('seite, count(*) as n')->groupBy('seite')->pluck('n', 'seite'),
             'ankuendigung' => Webseite::ankuendigung(),
-            'titelbild' => Webseite::titelbild(),
+            'kopf' => Webseite::kopf(),
+            'social' => (array) \App\Models\Einstellung::wertSicher('webseite.social', []),
         ]);
     }
 
     /** Adressen, die eine eigene Seite nicht belegen darf. */
     public const RESERVIERT = ['admin', 'spielplan', 'infos', 'sponsoren', 'kontakt', 'downloads', 'bilder', 'up', 'build', 'img', 'storage', 'sw', 'manifest', 'robots', 'favicon',
         'anmelden', 'einladung', 'passwort-vergessen', 'passwort-zuruecksetzen', 'suche', 'ausgaben', 'saison', 'dateien', 'material', 'aufgaben', 'vorlagen', 'ressorts',
-        'dokumente', 'uebergaben', 'auswertung', 'benachrichtigungen', 'profil', 'styleguide', 'neuigkeiten', 'offline'];
+        'dokumente', 'uebergaben', 'auswertung', 'benachrichtigungen', 'profil', 'styleguide', 'neuigkeiten', 'offline', 'impressum', 'datenschutz'];
 
     public function reiter(Request $request)
     {
@@ -59,7 +62,7 @@ class WebseiteController extends Controller
         }
         Aktivitaet::protokolliere('webseite.reiter', 'Reiter der Webseite geändert');
 
-        return redirect(route('admin.webseite').'#reiter')->with('erfolg', 'Reiter gespeichert.');
+        return redirect(route('admin.webseite').'#seiten')->with('erfolg', 'Reiter gespeichert.');
     }
 
     public function ankuendigung(Request $request)
@@ -74,32 +77,37 @@ class WebseiteController extends Controller
         return redirect(route('admin.webseite').'#ankuendigung')->with('erfolg', $request->boolean('aktiv') ? 'Ankündigung ist sichtbar.' : 'Ankündigung gespeichert, sie ist ausgeschaltet.');
     }
 
-    public function titelbild(Request $request)
-    {
-        $request->validate(['bild' => WebseiteBild::REGELN], ['bild.mimes' => 'Das Bild muss ein JPG-, PNG- oder WebP-Bild sein.']);
-        $alt = Webseite::titelbild();
-        if ($request->boolean('entfernen')) {
-            WebseiteBild::loeschen($alt);
-            Einstellung::setze('webseite.titelbild', null);
-
-            return redirect(route('admin.webseite').'#texte')->with('erfolg', 'Titelbild entfernt.');
-        }
-        if ($request->hasFile('bild')) {
-            Einstellung::setze('webseite.titelbild', WebseiteBild::speichern($request->file('bild')));
-            WebseiteBild::loeschen($alt);
-        }
-
-        return redirect(route('admin.webseite').'#texte')->with('erfolg', 'Titelbild gespeichert.');
-    }
-
     public function seiteNeu()
     {
-        return view('admin.webseite-seite', ['seite' => new WebseiteSeite(['sichtbar' => false, 'sortierung' => 60]), 'dateien' => $this->dateien()]);
+        return view('admin.webseite-seite', $this->editorDaten('neu', new WebseiteSeite(['sichtbar' => false, 'sortierung' => 60])));
     }
 
     public function seiteBearbeiten(WebseiteSeite $seite)
     {
-        return view('admin.webseite-seite', ['seite' => $seite->load('dokumente'), 'dateien' => $this->dateien()]);
+        return view('admin.webseite-seite', $this->editorDaten('seite-'.$seite->id, $seite));
+    }
+
+    /** Editor einer festen Seite (Startseite, Spielplan, ..., Impressum, Datenschutz). */
+    public function editor(string $schluessel)
+    {
+        abort_unless(isset(Webseite::FESTE_REITER[$schluessel]) || isset(Webseite::RECHTLICHES[$schluessel]), 404);
+
+        return view('admin.webseite-seite', $this->editorDaten($schluessel));
+    }
+
+    protected function editorDaten(string $schluessel, ?WebseiteSeite $seite = null): array
+    {
+        $fest = isset(Webseite::RECHTLICHES[$schluessel]) ? route(Webseite::RECHTLICHES[$schluessel][0]) : (isset(Webseite::FESTE_REITER[$schluessel]) ? route(Webseite::FESTE_REITER[$schluessel][0]) : null);
+
+        return [
+            'schluessel' => $schluessel,
+            'seite' => $seite,
+            'name' => $seite ? ($seite->titel ?: 'Neue Seite') : Webseite::seitenName($schluessel),
+            'vorschau' => $seite?->exists ? route('webseite.seite', $seite->slug) : $fest,
+            'bloecke' => $seite && ! $seite->exists ? collect() : WebseiteBlock::vonSeite($schluessel)->get(),
+            'meta' => Webseite::meta($schluessel),
+            'dateien' => $this->dateien(),
+        ];
     }
 
     protected function dateien()
@@ -114,25 +122,16 @@ class WebseiteController extends Controller
         $daten = $request->validate([
             'titel' => ['required', 'string', 'max:60'],
             'slug' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::notIn(self::RESERVIERT), Rule::unique('webseite_seiten', 'slug')->ignore($seite->id)],
-            'inhalt' => ['nullable', 'string', 'max:20000'],
             'sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
-            'bild' => WebseiteBild::REGELN,
-            'dokumente' => ['array'],
-            'dokumente.*' => ['integer', 'exists:dokumente,id'],
-        ], ['slug.not_in' => 'Diese Adresse ist schon für einen festen Teil der Webseite vergeben.', 'slug.unique' => 'Diese Adresse hat schon eine andere Seite.', 'bild.mimes' => 'Das Bild muss ein JPG-, PNG- oder WebP-Bild sein.']);
+        ], ['slug.not_in' => 'Diese Adresse ist schon für einen festen Teil der Webseite vergeben.', 'slug.unique' => 'Diese Adresse hat schon eine andere Seite.']);
 
-        $seite->fill(['titel' => $daten['titel'], 'slug' => $daten['slug'], 'inhalt' => $daten['inhalt'] ?? null, 'sortierung' => $daten['sortierung'] ?? 100, 'sichtbar' => $request->boolean('sichtbar')]);
-        if ($request->boolean('bild_entfernen')) {
-            WebseiteBild::loeschen($seite->bild_pfad);
-            $seite->bild_pfad = null;
-        }
-        if ($request->hasFile('bild')) {
-            $alt = $seite->bild_pfad;
-            $seite->bild_pfad = WebseiteBild::speichern($request->file('bild'));
-            WebseiteBild::loeschen($alt);
-        }
+        $neu = ! $seite->exists;
+        $seite->fill(['titel' => $daten['titel'], 'slug' => $daten['slug'], 'sortierung' => $daten['sortierung'] ?? 100, 'sichtbar' => $request->boolean('sichtbar')]);
         $seite->save();
-        $seite->dokumente()->sync(Dokument::whereIn('id', $daten['dokumente'] ?? [])->where('typ', 'datei')->pluck('id'));
+        if ($neu) {
+            // Jede neue Seite beginnt mit ihrem Titel
+            WebseiteBlock::create(['seite' => 'seite-'.$seite->id, 'typ' => 'titel', 'daten' => ['ueber' => 'FC Münsterlingen'] + Bausteine::standard('titel'), 'sortierung' => 10]);
+        }
         Aktivitaet::protokolliere('webseite.seite', 'Seite «'.$seite->titel.'» der Webseite gespeichert');
 
         return redirect()->route('admin.webseite.seite.bearbeiten', $seite)->with('erfolg', $seite->sichtbar ? 'Gespeichert. Die Seite ist auf der Webseite sichtbar.' : 'Gespeichert. Die Seite ist noch versteckt.');
@@ -140,22 +139,56 @@ class WebseiteController extends Controller
 
     public function seiteLoeschen(WebseiteSeite $seite)
     {
+        // Einzeln loeschen, damit die Bilder der Bausteine mitgehen
+        WebseiteBlock::where('seite', 'seite-'.$seite->id)->get()->each->delete();
         WebseiteBild::loeschen($seite->bild_pfad);
+        $this->metaSetzen('seite-'.$seite->id, null);
         $seite->delete();
 
-        return redirect(route('admin.webseite').'#reiter')->with('erfolg', 'Seite «'.$seite->titel.'» gelöscht.');
+        return redirect(route('admin.webseite').'#seiten')->with('erfolg', 'Seite «'.$seite->titel.'» gelöscht.');
     }
 
-    public function texte(Request $request)
+    /** SEO-Titel und Beschreibung einer Seite. */
+    public function meta(Request $request, string $schluessel)
     {
-        $regeln = collect(Webseite::TEXTE)->mapWithKeys(fn ($v, $k) => [$k => ['nullable', 'string', 'max:5000']])->all();
-        $daten = $request->validate($regeln + ['email' => ['nullable', 'email', 'max:150']]);
-        foreach ($daten as $k => $wert) {
-            Einstellung::setze('webseite.'.$k, trim((string) $wert));
-        }
-        Aktivitaet::protokolliere('webseite.texte', 'Texte der Webseite geändert');
+        abort_unless(Webseite::seiteGibtEs($schluessel), 404);
+        $daten = $request->validate(['seo_titel' => ['nullable', 'string', 'max:70'], 'seo_beschreibung' => ['nullable', 'string', 'max:160']]);
+        $this->metaSetzen($schluessel, ['seo_titel' => trim((string) ($daten['seo_titel'] ?? '')), 'seo_beschreibung' => trim((string) ($daten['seo_beschreibung'] ?? ''))]);
 
-        return redirect(route('admin.webseite').'#texte')->with('erfolg', 'Texte gespeichert. Sie stehen sofort auf der Webseite.');
+        return back()->with('erfolg', 'Angaben für Suchmaschinen gespeichert.');
+    }
+
+    protected function metaSetzen(string $schluessel, ?array $wert): void
+    {
+        $alle = (array) \App\Models\Einstellung::wertSicher('webseite.meta', []);
+        if ($wert === null) {
+            unset($alle[$schluessel]);
+        } else {
+            $alle[$schluessel] = $wert;
+        }
+        Einstellung::setze('webseite.meta', $alle);
+    }
+
+    /** Kopf- und Fusszeile, soziale Netzwerke. */
+    public function kopf(Request $request)
+    {
+        $regeln = ['zeile1' => ['nullable', 'string', 'max:30'], 'zeile2' => ['nullable', 'string', 'max:30'], 'zeile3' => ['nullable', 'string', 'max:40'], 'fuss' => ['nullable', 'string', 'max:150']];
+        $meldungen = [];
+        foreach (Webseite::SOCIAL as $k => [$name, $hosts]) {
+            $regeln['social.'.$k] = ['nullable', 'string', 'max:300', 'url:http,https', function (string $a, mixed $wert, \Closure $fehler) use ($hosts, $name) {
+                $host = strtolower((string) parse_url((string) $wert, PHP_URL_HOST));
+                if ($wert && $hosts && ! collect($hosts)->contains(fn ($h) => $host === $h || str_ends_with($host, '.'.$h))) {
+                    $fehler('Der Link für '.$name.' muss auf '.$hosts[0].' zeigen.');
+                }
+            }];
+            $meldungen['social.'.$k.'.url'] = 'Der Link für '.$name.' muss mit https:// beginnen.';
+        }
+        $daten = $request->validate($regeln, $meldungen);
+        Einstellung::setze('webseite.kopf', collect(['zeile1', 'zeile2', 'zeile3', 'fuss'])->mapWithKeys(fn ($k) => [$k => trim((string) ($daten[$k] ?? ''))])->all());
+        Einstellung::setze('webseite.social', collect(Webseite::SOCIAL)->map(fn ($v, $k) => trim((string) ($daten['social'][$k] ?? '')))->all());
+        Aktivitaet::protokolliere('webseite.kopf', 'Kopf- und Fusszeile der Webseite geändert');
+
+        return redirect(route('admin.webseite').'#kopf')->with('erfolg', 'Kopf- und Fusszeile gespeichert.');
     }
 
     public function turnier(Request $request, Ausgabe $ausgabe)

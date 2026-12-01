@@ -197,18 +197,26 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::post('/turniere/{turnier?}', [Admin\EinstellungenController::class, 'turnier'])->name('turniere.speichern');
 
         Route::get('/webseite', [Admin\WebseiteController::class, 'index'])->name('webseite');
-        Route::post('/webseite/texte', [Admin\WebseiteController::class, 'texte'])->name('webseite.texte');
         Route::post('/webseite/turniere/{ausgabe}', [Admin\WebseiteController::class, 'turnier'])->name('webseite.turnier');
         Route::post('/webseite/sponsoren/{sponsor?}', [Admin\WebseiteController::class, 'sponsor'])->name('webseite.sponsor');
         Route::delete('/webseite/sponsoren/{sponsor}', [Admin\WebseiteController::class, 'sponsorLoeschen'])->name('webseite.sponsor.loeschen');
         Route::post('/webseite/downloads/{dokument}', [Admin\WebseiteController::class, 'download'])->name('webseite.download');
         Route::post('/webseite/reiter', [Admin\WebseiteController::class, 'reiter'])->name('webseite.reiter');
         Route::post('/webseite/ankuendigung', [Admin\WebseiteController::class, 'ankuendigung'])->name('webseite.ankuendigung');
-        Route::post('/webseite/titelbild', [Admin\WebseiteController::class, 'titelbild'])->name('webseite.titelbild');
         Route::get('/webseite/seiten/neu', [Admin\WebseiteController::class, 'seiteNeu'])->name('webseite.seite.neu');
         Route::get('/webseite/seiten/{seite}', [Admin\WebseiteController::class, 'seiteBearbeiten'])->name('webseite.seite.bearbeiten');
         Route::post('/webseite/seiten/{seite?}', [Admin\WebseiteController::class, 'seiteSpeichern'])->name('webseite.seite.speichern');
         Route::delete('/webseite/seiten/{seite}', [Admin\WebseiteController::class, 'seiteLoeschen'])->name('webseite.seite.loeschen');
+        Route::post('/webseite/kopf', [Admin\WebseiteController::class, 'kopf'])->name('webseite.kopf');
+        Route::get('/webseite/editor/{schluessel}', [Admin\WebseiteController::class, 'editor'])->where('schluessel', '[a-z]+')->name('webseite.editor');
+        Route::post('/webseite/editor/{schluessel}/meta', [Admin\WebseiteController::class, 'meta'])->where('schluessel', '[a-z]+(-[0-9]+)?')->name('webseite.meta');
+        Route::post('/webseite/bloecke', [Admin\BausteinController::class, 'neu'])->name('webseite.block.neu');
+        Route::post('/webseite/bloecke/reihenfolge', [Admin\BausteinController::class, 'reihenfolge'])->name('webseite.block.reihenfolge');
+        Route::post('/webseite/bloecke/{block}', [Admin\BausteinController::class, 'speichern'])->name('webseite.block.speichern');
+        Route::post('/webseite/bloecke/{block}/verschieben', [Admin\BausteinController::class, 'verschieben'])->name('webseite.block.verschieben');
+        Route::post('/webseite/bloecke/{block}/sichtbar', [Admin\BausteinController::class, 'sichtbar'])->name('webseite.block.sichtbar');
+        Route::post('/webseite/bloecke/{block}/duplizieren', [Admin\BausteinController::class, 'duplizieren'])->name('webseite.block.duplizieren');
+        Route::delete('/webseite/bloecke/{block}', [Admin\BausteinController::class, 'loeschen'])->name('webseite.block.loeschen');
 
         Route::get('/protokoll', [Admin\ProtokollController::class, 'index'])->name('protokoll');
         Route::get('/rundmeldungen', [Admin\ProtokollController::class, 'rundmeldungen'])->name('rundmeldungen');
@@ -224,6 +232,8 @@ Route::controller(WebseiteController::class)->name('webseite.')->group(function 
     Route::get('/infos', 'infos')->name('infos');
     Route::get('/sponsoren', 'sponsoren')->name('sponsoren');
     Route::get('/kontakt', 'kontakt')->name('kontakt');
+    Route::get('/impressum', 'impressum')->name('impressum');
+    Route::get('/datenschutz', 'datenschutz')->name('datenschutz');
     Route::get('/downloads/{dokument}', 'download')->name('download');
     Route::get('/sponsoren/{sponsor}/logo', 'logo')->name('logo');
     Route::get('/bilder/{datei}', 'bild')->where('datei', '[A-Za-z0-9]{24}\.(jpg|png)')->name('bild');
