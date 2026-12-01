@@ -78,6 +78,12 @@ class Webseite
         return $fest->concat($eigene)->concat($recht)->values();
     }
 
+    /** Oeffentliche Adresse einer Seite (fest, eigene oder Rechtliches). */
+    public static function seitenUrl(string $schluessel): string
+    {
+        return (string) (self::seiten()->firstWhere('schluessel', $schluessel)['url'] ?? route('webseite.start'));
+    }
+
     /** Gibt es diese Seite (fest oder eigene)? */
     public static function seiteGibtEs(string $schluessel): bool
     {

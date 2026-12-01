@@ -17,6 +17,7 @@
         'spalten' => '<rect x="3" y="4" width="8" height="16"/><rect x="13" y="4" width="8" height="16"/>',
         'banner' => '<rect x="2" y="5" width="20" height="14"/><path d="M6 10h8"/><path d="M6 14h5"/>',
         'faq' => '<path d="M4 6h16"/><path d="m8 10 4 4 4-4"/><path d="M4 18h16"/>',
+        'links' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
         'abstand' => '<path d="M4 12h16"/><path d="m9 7 3-3 3 3"/><path d="m9 17 3 3 3-3"/>',
     ];
 @endphp

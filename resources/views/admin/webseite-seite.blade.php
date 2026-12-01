@@ -199,4 +199,10 @@
             });
         </script>
     @endpush
+    {{-- Vorschlaege fuer Link-Felder: alle Seiten dieser Webseite --}}
+    <datalist id="webseite-links">
+        @foreach (\App\Support\Bausteine::seitenLinks() as $pfad => $name)
+            <option value="{{ $pfad }}">{{ $name }}</option>
+        @endforeach
+    </datalist>
 </x-app>

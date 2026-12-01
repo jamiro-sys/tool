@@ -3,6 +3,7 @@
         <x-slot:unter>Was auf {{ preg_replace('#^https?://#', '', url('/')) }} öffentlich steht. Alles bleibt leer, bis ihr es hier ausfüllt.</x-slot:unter>
         <x-slot:aktionen>
             <a href="{{ route('webseite.start') }}" target="_blank" rel="noopener" class="knopf-rahmen"><x-icon name="auge" class="h-4 w-4" /> Webseite ansehen</a>
+            <a href="{{ route('webseite.start') }}?gestalten=1" class="knopf-rot"><x-icon name="stift" class="h-4 w-4" /> Webseite gestalten</a>
         </x-slot:aktionen>
     </x-seitenkopf>
 
@@ -18,7 +19,7 @@
             <div class="karte-kopf"><h2 class="titel text-sm">Seiten und Reiter</h2>
                 <a href="{{ route('admin.webseite.seite.neu') }}" class="knopf-rot knopf-klein"><x-icon name="plus" class="h-4 w-4" /> Neue Seite</a></div>
             <form method="POST" action="{{ route('admin.webseite.reiter') }}">@csrf
-                <p class="px-4 pt-3 text-xs text-beton">Jede Seite besteht aus Bausteinen (Text, Bilder, Galerie, Video, Turniere, ...). «Bausteine» öffnet den Editor. Reiter erscheinen nach «Position» sortiert, kleine Zahl zuerst.</p>
+                <p class="px-4 pt-3 text-xs text-beton">Jede Seite besteht aus Bausteinen (Text, Bilder, Galerie, Video, Turniere, ...). «Gestalten» öffnet die Seite so, wie Besucher sie sehen: Bereich anklicken, rechts bearbeiten, mit «Hier einfügen» Neues dazwischen setzen. Reiter erscheinen nach «Position» sortiert, kleine Zahl zuerst.</p>
                 <ul class="divide-y divide-nacht/5">
                     @foreach ($festeReiter as $r)
                         <li class="grid grid-cols-[auto_1fr] items-end gap-3 px-4 py-3 sm:grid-cols-[1fr_auto_auto_auto]" data-seite="{{ $r['schluessel'] }}">
@@ -34,7 +35,7 @@
                                 @endif
                             </label>
                             <div class="w-24"><label class="feld-label" for="pos_{{ $r['schluessel'] }}">Position</label><input id="pos_{{ $r['schluessel'] }}" type="number" min="0" max="999" name="reiter[{{ $r['schluessel'] }}][sortierung]" class="feld" value="{{ $r['sortierung'] }}"></div>
-                            <a href="{{ route('admin.webseite.editor', $r['schluessel']) }}" class="knopf-rahmen col-span-2 sm:col-span-1"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl[$r['schluessel']] ?? 0 }}</span></a>
+                            <a href="{{ route($r['route']) }}?gestalten=1" class="knopf-rot col-span-2 sm:col-span-1" data-gestalten-link><x-icon name="stift" class="h-4 w-4" /> Gestalten</a>
                         </li>
                     @endforeach
                     @foreach ($seiten as $seite)
@@ -44,13 +45,13 @@
                             </div>
                             <label class="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" name="seiten[{{ $seite->id }}][sichtbar]" value="1" class="h-5 w-5" @checked($seite->sichtbar)> Sichtbar</label>
                             <div class="w-24"><label class="feld-label" for="spos_{{ $seite->id }}">Position</label><input id="spos_{{ $seite->id }}" type="number" min="0" max="999" name="seiten[{{ $seite->id }}][sortierung]" class="feld" value="{{ $seite->sortierung }}"></div>
-                            <a href="{{ route('admin.webseite.seite.bearbeiten', $seite) }}" class="knopf-rahmen col-span-2 sm:col-span-1"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl['seite-'.$seite->id] ?? 0 }}</span></a>
+                            <a href="{{ route('webseite.seite', $seite->slug) }}?gestalten=1" class="knopf-rot col-span-2 sm:col-span-1" data-gestalten-link><x-icon name="stift" class="h-4 w-4" /> Gestalten</a>
                         </li>
                     @endforeach
                     @foreach (\App\Support\Webseite::RECHTLICHES as $k => [$route, $rName])
                         <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-seite="{{ $k }}">
                             <span><span class="label">Fusszeile</span><span class="block text-sm font-bold">{{ $rName }}</span><span class="text-xs text-beton">{{ ($anzahl[$k] ?? 0) ? 'verlinkt in der Fusszeile' : 'leer, erscheint noch nicht' }}</span></span>
-                            <a href="{{ route('admin.webseite.editor', $k) }}" class="knopf-rahmen"><x-icon name="stift" class="h-4 w-4" /> Bausteine <span class="text-beton">{{ $anzahl[$k] ?? 0 }}</span></a>
+                            <a href="{{ route($route) }}?gestalten=1" class="knopf-rot" data-gestalten-link><x-icon name="stift" class="h-4 w-4" /> Gestalten</a>
                         </li>
                     @endforeach
                 </ul>

@@ -166,3 +166,23 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
     .flaeche-rot .karte-hell .knopf-rot { background-color: theme('colors.rot.DEFAULT'); color: #fff; }
     .flaeche-nacht .karte-hell .knopf-rahmen, .flaeche-rot .karte-hell .knopf-rahmen { border-color: rgb(20 33 61 / 0.2); background-color: #fff; color: theme('colors.nacht.DEFAULT'); }
 }
+
+/* Gestalten der Webseite direkt auf der Seite (nur Admins, ?gestalten=1) */
+@layer components {
+    [data-gestalten] { @apply relative cursor-pointer outline-offset-[-2px]; }
+    [data-gestalten]:hover, [data-gestalten]:focus-within { outline: 2px dashed theme('colors.rot.DEFAULT'); }
+    [data-gestalten][data-versteckt] > :not([data-gestalten-ui]) { @apply opacity-40; }
+    .gestalten-leiste { @apply absolute right-2 top-2 z-20 hidden cursor-default items-center gap-px bg-nacht p-1 text-white; }
+    [data-gestalten]:hover > .gestalten-leiste, [data-gestalten]:focus-within > .gestalten-leiste { @apply flex; }
+    .gestalten-knopf { @apply flex h-8 min-w-[2rem] items-center justify-center px-2 text-[11px] font-bold uppercase tracking-label text-white hover:bg-white/15; }
+    .gestalten-plus { @apply absolute -bottom-4 left-1/2 z-20 hidden -translate-x-1/2 cursor-default; }
+    [data-gestalten]:hover > .gestalten-plus, [data-gestalten]:focus-within > .gestalten-plus { @apply flex; }
+    .gestalten-panel { @apply fixed bottom-0 right-0 top-0 z-50 w-full max-w-md overflow-y-auto border-l border-nacht/15 bg-white text-nacht sm:w-[440px]; }
+}
+@media (hover: none) {
+    /* Am Handy gibt es kein Ueberfahren: Leiste und Einfuegen unter dem Baustein zeigen, ohne Inhalt zu verdecken */
+    [data-gestalten] > .gestalten-leiste { display: flex; position: static; justify-content: flex-end; margin-top: 0.25rem; background: transparent; }
+    [data-gestalten] > .gestalten-leiste .gestalten-knopf { background: theme('colors.nacht.DEFAULT'); }
+    [data-gestalten] > .gestalten-leiste .gestalten-knopf.bg-rot { background: theme('colors.rot.DEFAULT'); }
+    [data-gestalten] > .gestalten-plus { display: flex; position: static; transform: none; justify-content: center; margin-top: 0.25rem; }
+}

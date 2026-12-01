@@ -5,6 +5,7 @@ import { diagramm } from './diagramme';
 import { pushVerwaltung } from './push';
 import './datum';
 import { vorschauStore } from './vorschau';
+import { textWerkzeug } from './textwerkzeug';
 
 window.Alpine = Alpine;
 window.diagramm = diagramm;
@@ -253,6 +254,8 @@ Alpine.data('neuigkeit', (url) => ({
 }));
 
 Alpine.data('pushVerwaltung', pushVerwaltung);
+Alpine.data('textWerkzeug', textWerkzeug);
+
 
 Alpine.start();
 

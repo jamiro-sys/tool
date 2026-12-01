@@ -135,6 +135,7 @@ class WebseiteBausteineTest extends OkTestCase
             'galerie' => [['titel' => 'Galerie QQ', 'spalten' => 4], ['neue_bilder' => [UploadedFile::fake()->image('g1.jpg'), UploadedFile::fake()->image('g2.jpg')]], ['Galerie QQ', 'data-galerie', 'lg:grid-cols-4']],
             'video' => [['titel' => 'Video QQ', 'url' => 'https://youtu.be/dQw4w9WgXcQ'], [], ['Video QQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']],
             'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '/x']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
+            'links' => [['titel' => 'Links QQ', 'eintraege' => [['text' => 'Link QQ', 'link' => 'https://example.ch', 'info' => 'Info QQ']]], [], ['Links QQ', 'Link QQ', 'Info QQ', 'data-links']],
             'downloads' => [['titel' => 'Dateien QQ', 'quelle' => 'auswahl', 'dokumente' => [$d->id]], [], ['Dateien QQ', 'Reglement QQ', route('webseite.download', $d)]],
             'tabelle' => [['titel' => 'Zeiten QQ', 'inhalt' => "Zeit | Kategorie\n09.00 | Junioren F", 'kopfzeile' => 1], [], ['Zeiten QQ', '<th', 'Junioren F']],
             'karte' => [['titel' => 'Parkplatz QQ', 'quelle' => 'adresse', 'name' => 'Turnhalle QQ', 'adresse' => 'Dorfstrasse 1', 'lat' => '47.6', 'lon' => '9.25'], [], ['Parkplatz QQ', 'Turnhalle QQ', 'openstreetmap.org/export/embed.html']],
@@ -173,6 +174,75 @@ class WebseiteBausteineTest extends OkTestCase
         foreach (array_keys($faelle) as $typ) {
             $editor->assertSee('data-baustein-formular="'.$typ.'"', false);
         }
+    }
+
+    public function test_links_einfuegen(): void
+    {
+        Storage::fake('local');
+        $seite = WebseiteSeite::create(['titel' => 'Links QQ', 'slug' => 'links-qq', 'sichtbar' => true, 'sortierung' => 70]);
+        $k = 'seite-'.$seite->id;
+
+        // Linkliste: interne und externe Links, Beschreibung, leere Zeilen fallen weg
+        $b = $this->neu($k, 'links');
+        $this->speichern($b, ['titel' => 'Nützliche Links QQ', 'eintraege' => [
+            ['text' => 'Verband QQ', 'link' => 'https://www.football.ch', 'info' => 'Regeln und Kategorien'],
+            ['text' => 'Spielplan QQ', 'link' => '/spielplan', 'info' => ''],
+            ['text' => '', 'link' => '', 'info' => ''],
+        ]])->assertSessionHasNoErrors();
+        $this->assertCount(2, $b->fresh()->daten['eintraege']);
+        $this->speichern($b, ['eintraege' => [['text' => 'Böse', 'link' => 'javascript:alert(1)']]])->assertSessionHasErrors('daten.eintraege.0.link');
+
+        // Bild mit Link
+        $bild = $this->neu($k, 'bild');
+        $this->speichern($bild, ['breite' => 'breit', 'link' => 'https://example.ch/fotos'], ['bild' => UploadedFile::fake()->image('b.png', 300, 200)])->assertSessionHasNoErrors();
+        $this->speichern($bild, ['breite' => 'breit', 'link' => 'data:text/html,x'])->assertSessionHasErrors('daten.link');
+
+        auth()->logout();
+        $html = $this->get('/links-qq')->assertOk()->assertSee('data-links', false)->assertSee('Nützliche Links QQ')->assertSee('Regeln und Kategorien')->getContent();
+        $this->assertStringContainsString('href="https://www.football.ch" class="flex', $html);
+        $this->assertStringContainsString('href="/spielplan"', $html);
+        $this->assertMatchesRegularExpression('#<a href="https://example.ch/fotos" class="block"\s+target="_blank" rel="noopener"\s*>#', $html);
+
+        // Editor: Werkzeugleiste ueber formatierten Texten und Liste der eigenen Seiten als Linkziele
+        $this->neu($k, 'text');
+        $this->actingAs($this->admin())->get(route('admin.webseite.seite.bearbeiten', $seite))->assertOk()
+            ->assertSee('data-werkzeuge', false)->assertSee('<datalist id="webseite-links">', false)->assertSee('value="/links-qq"', false)->assertSee('value="/spielplan"', false);
+    }
+
+    public function test_gestalten_direkt_auf_der_seite(): void
+    {
+        $admin = $this->admin();
+        // Besucher und Mitglieder sehen nie den Gestalten-Modus
+        $this->get('/infos?gestalten=1')->assertOk()->assertDontSee('data-gestalten-leiste', false);
+        $this->actingAs($this->person('mitglied'))->get('/infos?gestalten=1')->assertOk()->assertDontSee('data-gestalten-leiste', false);
+        auth()->logout();
+
+        // Admin: Leiste, Seitenwahl, Hinzufuegen, Bearbeitungsfeld je Baustein, auch versteckte und leere Bausteine
+        $text = $this->neu('infos', 'text');
+        $this->speichern($text, ['text' => 'Sichtbar QQ']);
+        $leer = $this->neu('infos', 'links');
+        $weg = $this->neu('infos', 'text');
+        $this->speichern($weg, ['text' => 'Versteckt QQ']);
+        $this->actingAs($admin)->post(route('admin.webseite.block.sichtbar', $weg), ['gestalten' => 1]);
+        $html = $this->actingAs($admin)->get('/infos?gestalten=1')->assertOk()
+            ->assertSee('data-gestalten-leiste', false)->assertSee('data-baustein-hinzufuegen', false)->assertSee('data-handy-ansicht', false)
+            ->assertSee('Sichtbar QQ')->assertSee('Versteckt QQ')->assertSee('Links: noch leer')
+            ->assertSee('data-gestalten="'.$text->id.'"', false)->assertSee('data-baustein-formular="text"', false)->assertSee('<datalist id="webseite-links">', false)->getContent();
+        $this->assertMatchesRegularExpression('/data-gestalten="'.$weg->id.'"\s+data-versteckt/', $html);
+        // Ohne ?gestalten nur ein Knopf zum Gestalten, versteckte Bausteine bleiben weg
+        $this->actingAs($admin)->get('/infos')->assertSee('Diese Seite gestalten')->assertDontSee('Versteckt QQ')->assertDontSee('data-gestalten-leiste', false);
+
+        // Aus dem Gestalten-Modus geht es nach jeder Aktion zurueck auf die Seite
+        $this->actingAs($admin)->post(route('admin.webseite.block.neu'), ['seite' => 'infos', 'typ' => 'bild', 'nach' => $text->id, 'gestalten' => 1])
+            ->assertRedirectContains('/infos?gestalten=1&offen=');
+        $this->speichern($text, ['text' => 'Neu QQ'], ['gestalten' => 1])->assertRedirectContains('/infos?gestalten=1#baustein-'.$text->id);
+        $this->actingAs($admin)->post(route('admin.webseite.block.verschieben', $text), ['richtung' => 'runter', 'gestalten' => 1])->assertRedirectContains('/infos?gestalten=1');
+        $this->actingAs($admin)->delete(route('admin.webseite.block.loeschen', $leer), ['gestalten' => 1])->assertRedirect(url('/infos').'?gestalten=1');
+        // Ohne gestalten wie bisher in die Liste
+        $this->speichern($text, ['text' => 'Neu QQ'])->assertRedirectContains(route('admin.webseite.editor', 'infos'));
+
+        // Admin-Uebersicht fuehrt zum Gestalten
+        $this->actingAs($admin)->get(route('admin.webseite'))->assertSee('Webseite gestalten')->assertSee(url('/infos').'?gestalten=1', false);
     }
 
     public function test_hintergrund_nur_aus_palette(): void
