@@ -91,7 +91,7 @@
                 <div class="mb-3 grid gap-2 border-l-2 border-nacht/10 pl-3 sm:grid-cols-[1fr_1.5fr_auto_auto]" data-eintrag>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kt' + n">Knopftext</label><input :id="'b{{ $b->id }}_kt' + n" type="text" :name="'daten[knoepfe][' + n + '][text]'" x-model="k.text" maxlength="40" class="feld" placeholder="z.B. Jetzt anmelden"></div>
                     <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[knoepfe][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="https://, mailto: oder /kontakt" list="webseite-links" data-link></div>
-                    <div><label class="feld-label" :for="'b{{ $b->id }}_ks' + n">Farbe</label><select :id="'b{{ $b->id }}_ks' + n" :name="'daten[knoepfe][' + n + '][stil]'" x-model="k.stil" class="feld"><option value="rot">Rot</option><option value="nacht">Nachtblau</option><option value="rahmen">Rahmen</option></select></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_ks' + n">Farbe</label><select :id="'b{{ $b->id }}_ks' + n" :name="'daten[knoepfe][' + n + '][stil]'" x-model="k.stil" class="feld"><option value="rot">Rot</option><option value="nacht">Anthrazit</option><option value="rahmen">Rahmen</option></select></div>
                     <div class="flex items-end gap-1"><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && knoepfe.splice(n - 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < knoepfe.length - 1 && knoepfe.splice(n + 1, 0, knoepfe.splice(n, 1)[0])" :disabled="n === knoepfe.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="knoepfe.splice(n, 1)" aria-label="Knopf entfernen"><x-icon name="x" class="h-4 w-4" /></button></div>
                 </div>
             </template>
@@ -261,7 +261,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /spielplan', 'liste' => true])
         @include('admin.bausteine._wahl', $p + ['k' => 'hoehe', 'label' => 'Höhe', 'optionen' => ['normal' => 'Normal', 'gross' => 'Gross']])
-        <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine nachtblaue Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
+        <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine anthrazitfarbene Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
         @break
 
     @case('team')

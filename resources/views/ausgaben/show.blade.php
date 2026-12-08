@@ -43,7 +43,7 @@
         </section>
         <section class="karte">
             <div class="karte-kopf"><h2 class="titel text-sm">Status</h2></div>
-            <div class="h-72 p-4"><canvas x-data x-init="diagramm($el, 'ring', { labels: {{ json_encode(array_values(\App\Models\Aufgabe::STATUS)) }}, werte: {{ json_encode($statusVerteilung->values()) }}, farben: ['#E4E3DD', '#14213D', '#B8161C', '#A9AEB8'] })" aria-label="Statusverteilung"></canvas></div>
+            <div class="h-72 p-4"><canvas x-data x-init="diagramm($el, 'ring', { labels: {{ json_encode(array_values(\App\Models\Aufgabe::STATUS)) }}, werte: {{ json_encode($statusVerteilung->values()) }}, farben: ['#E2E4E8', '#141617', '#B8161C', '#A9AEB8'] })" aria-label="Statusverteilung"></canvas></div>
         </section>
 
         <section class="karte xl:col-span-2">

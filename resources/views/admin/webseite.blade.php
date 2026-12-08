@@ -80,7 +80,7 @@
         <section id="ankuendigung" class="karte scroll-mt-28">
             <div class="karte-kopf"><h2 class="titel text-sm">Ankündigung</h2>@if ($ankuendigung['aktiv'])<span class="marke-erledigt">Sichtbar</span>@else<span class="marke-rahmen">Aus</span>@endif</div>
             <form method="POST" action="{{ route('admin.webseite.ankuendigung') }}" class="grid gap-4 p-4 lg:grid-cols-3">@csrf
-                <p class="text-xs text-beton lg:col-span-3">Gelbes Band oben auf allen Seiten, z. B. «Anmeldung offen bis 31. Oktober».</p>
+                <p class="text-xs text-beton lg:col-span-3">Rosé Band oben auf allen Seiten, z. B. «Anmeldung offen bis 31. Oktober».</p>
                 <div class="lg:col-span-3"><label class="feld-label" for="band_text">Text</label><input id="band_text" name="text" class="feld" maxlength="200" value="{{ old('text', $ankuendigung['text']) }}">@error('text')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div class="lg:col-span-2"><label class="feld-label" for="band_link">Link (freiwillig)</label><input id="band_link" name="link" class="feld" data-link maxlength="300" value="{{ old('link', $ankuendigung['link']) }}" placeholder="https:// oder /internes-hallenturnier">@error('link')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div><label class="feld-label" for="band_linktext">Linktext</label><input id="band_linktext" name="linktext" class="feld" maxlength="40" value="{{ old('linktext', $ankuendigung['linktext']) }}" placeholder="Mehr erfahren"></div>

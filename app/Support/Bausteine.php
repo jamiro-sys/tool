@@ -42,7 +42,7 @@ class Bausteine
     ];
 
     /** Hintergruende: FCM-Farben zuerst, dazu jede eigene Farbe. Die Schrift passt sich an (Weiss auf dunklen Flaechen). */
-    public const HINTERGRUENDE = ['kreide' => 'Kreide (ohne Fläche)', 'weiss' => 'Weiss', 'nacht' => 'Nachtblau', 'rot' => 'FCM-Rot', 'eigen' => 'Eigene Farbe'];
+    public const HINTERGRUENDE = ['kreide' => 'Weiss (ohne Fläche)', 'weiss' => 'Hellgrau', 'nacht' => 'Anthrazit', 'rot' => 'FCM-Rot', 'eigen' => 'Eigene Farbe'];
 
     /** Gestaltung je Baustein (daten.stil): Wahlfelder mit ihren Werten. Leer = Standard. */
     public const STIL_WAHL = [
@@ -57,7 +57,7 @@ class Bausteine
     /** Farbfelder der Gestaltung (daten.stil), jeweils #rrggbb. */
     public const STIL_FARBEN = ['hg_farbe' => 'Eigene Hintergrundfarbe', 'textfarbe' => 'Textfarbe', 'titelfarbe' => 'Titelfarbe'];
 
-    public const FCM_FARBEN = ['#B8161C' => 'FCM-Rot', '#14213D' => 'Nachtblau', '#F5D000' => 'Linien-Gelb', '#5B6472' => 'Betongrau', '#F6F5F0' => 'Kreide', '#FFFFFF' => 'Weiss'];
+    public const FCM_FARBEN = ['#B8161C' => 'FCM-Rot', '#141617' => 'Anthrazit', '#DAB5BB' => 'Rosé', '#4A4E57' => 'Schiefergrau', '#F2F3F5' => 'Hellgrau', '#FFFFFF' => 'Weiss'];
 
     /** Pruefregeln fuer die Gestaltung. */
     public static function stilRegeln(): array
@@ -710,7 +710,7 @@ class Bausteine
     public static function flaeche(string $hintergrund): string
     {
         return match ($hintergrund) {
-            'weiss' => 'flaeche flaeche-weiss bg-white p-5 sm:p-8',
+            'weiss' => 'flaeche flaeche-weiss bg-kreide p-5 sm:p-8',
             'nacht' => 'flaeche flaeche-nacht bg-nacht text-white p-5 sm:p-8',
             'rot' => 'flaeche flaeche-rot bg-rot text-white p-5 sm:p-8',
             default => '',

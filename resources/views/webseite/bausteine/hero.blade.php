@@ -1,11 +1,11 @@
-{{-- Banner ueber die ganze Breite: Foto mit nachtblauer Abdeckung oder Farbflaeche, Titel und Knopf --}}
+{{-- Banner ueber die ganze Breite: Foto mit anthrazitfarbener Abdeckung oder Farbflaeche, Titel und Knopf --}}
 @php
     $url = \App\Support\WebseiteBild::url($b->wert('bild') ?: null);
     $titel = trim((string) $b->wert('titel')); $ueber = trim((string) $b->wert('ueber')); $text = trim((string) $b->wert('text'));
     $knopf = trim((string) $b->wert('knopf_text')) !== '' && trim((string) $b->wert('knopf_link')) !== '';
-    // Mit Foto immer Nachtblau abgedeckt, sonst die gewaehlte Farbe
+    // Mit Foto immer Anthrazit abgedeckt, sonst die gewaehlte Farbe
     $farbe = $url ? 'nacht' : $b->hintergrund;
-    $flaeche = ['nacht' => 'flaeche-nacht bg-nacht text-white', 'rot' => 'flaeche-rot bg-rot text-white', 'weiss' => 'bg-white', 'kreide' => 'bg-kreide border-y border-nacht/10'][$farbe] ?? 'flaeche-nacht bg-nacht text-white';
+    $flaeche = ['nacht' => 'flaeche-nacht bg-nacht text-white', 'rot' => 'flaeche-rot bg-rot text-white', 'weiss' => 'bg-kreide', 'kreide' => 'bg-white border-y border-nacht/10'][$farbe] ?? 'flaeche-nacht bg-nacht text-white';
 @endphp
 @if ($url || $titel !== '' || $text !== '')
     <section class="relative overflow-hidden {{ $flaeche }}" data-banner>

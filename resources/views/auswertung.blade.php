@@ -26,7 +26,7 @@
             @if (! count($vergleich) || ! count($ressortNamen))
                 <x-leer icon="auswertung" titel="Noch keine Turniere" text="Sobald Turniere mit Aufgaben bestehen, siehst du hier den Vergleich der Turnierarten." />
             @else
-            <div class="h-80 p-4"><canvas x-data x-init="diagramm($el, 'balken', { labels: {{ json_encode($ressortNamen) }}, reihen: {{ json_encode(collect($vergleich)->map(fn ($v, $i) => ['name' => $v['name'], 'werte' => $v['werte'], 'farbe' => $i ? '#14213D' : '#B8161C'])->values()) }} })"></canvas></div>
+            <div class="h-80 p-4"><canvas x-data x-init="diagramm($el, 'balken', { labels: {{ json_encode($ressortNamen) }}, reihen: {{ json_encode(collect($vergleich)->map(fn ($v, $i) => ['name' => $v['name'], 'werte' => $v['werte'], 'farbe' => $i ? '#141617' : '#B8161C'])->values()) }} })"></canvas></div>
             @endif
         </section>
 
@@ -42,7 +42,7 @@
         @if ($naechste && count($last))
             <section class="karte">
                 <div class="karte-kopf"><h2 class="titel text-sm">Arbeitsverteilung</h2><span class="label">{{ $naechste->titel }}</span></div>
-                <div class="p-4" style="height: {{ max(200, count($last) * 34 + 60) }}px"><canvas x-data x-init="diagramm($el, 'balken', { labels: {{ json_encode(array_column($last, 'name')) }}, horizontal: true, reihen: [{ name: 'Offen', werte: {{ json_encode(array_column($last, 'offen')) }}, farbe: '#14213D' }, { name: 'Erledigt', werte: {{ json_encode(array_column($last, 'erledigt')) }}, farbe: '#B8161C' }] })"></canvas></div>
+                <div class="p-4" style="height: {{ max(200, count($last) * 34 + 60) }}px"><canvas x-data x-init="diagramm($el, 'balken', { labels: {{ json_encode(array_column($last, 'name')) }}, horizontal: true, reihen: [{ name: 'Offen', werte: {{ json_encode(array_column($last, 'offen')) }}, farbe: '#141617' }, { name: 'Erledigt', werte: {{ json_encode(array_column($last, 'erledigt')) }}, farbe: '#B8161C' }] })"></canvas></div>
             </section>
         @endif
 

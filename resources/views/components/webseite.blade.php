@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
     @vite(['resources/css/app.css', 'resources/js/webseite.js'])
 </head>
-<body class="flex min-h-screen flex-col bg-kreide" data-webseite>
+<body class="flex min-h-screen flex-col bg-white" data-webseite>
     <div x-data="{ menue: false }" class="sticky top-0 z-30">
         <x-anstoss :href="route('webseite.start')" :zeile1="$kopf['zeile1']" :zeile2="$kopf['zeile2']" :unter="$kopf['zeile3']">
             <button type="button" class="flex h-11 w-11 items-center justify-center text-white lg:hidden" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">

@@ -9,7 +9,7 @@ let kern = null;
 const laden = () => (kern ??= import('./editor-kern.js'));
 
 export const FARBEN = [
-    ['#B8161C', 'FCM-Rot'], ['#14213D', 'Nachtblau'], ['#F5D000', 'Linien-Gelb'], ['#5B6472', 'Betongrau'], ['#F6F5F0', 'Kreide'], ['#FFFFFF', 'Weiss'],
+    ['#B8161C', 'FCM-Rot'], ['#141617', 'Anthrazit'], ['#DAB5BB', 'Rosé'], ['#4A4E57', 'Schiefergrau'], ['#F2F3F5', 'Hellgrau'], ['#FFFFFF', 'Weiss'],
 ];
 
 export function texteditor(start = '', aendern = null) {

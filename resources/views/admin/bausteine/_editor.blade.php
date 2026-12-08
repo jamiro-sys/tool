@@ -24,7 +24,7 @@
             <div class="relative" x-data="{ auf: false }" x-on:click.outside="auf = false">
                 <button type="button" class="{{ $knopf }} flex-col gap-0" x-on:click="auf = !auf" title="{{ $titel }}" aria-label="{{ $titel }}">
                     <span class="text-xs font-extrabold leading-none">{{ $zeichen }}</span>
-                    <span class="mt-0.5 block h-1 w-4 border border-nacht/20" :style="'background:' + ({{ $art === 'farbe' ? 'z.farbe' : 'z.hg' }} || '{{ $art === 'farbe' ? '#14213D' : 'transparent' }}')"></span>
+                    <span class="mt-0.5 block h-1 w-4 border border-nacht/20" :style="'background:' + ({{ $art === 'farbe' ? 'z.farbe' : 'z.hg' }} || '{{ $art === 'farbe' ? '#141617' : 'transparent' }}')"></span>
                 </button>
                 <div x-show="auf" x-cloak class="texteditor-farben">
                     <p class="mb-2 text-[10px] font-bold uppercase tracking-label text-beton">{{ $titel }}</p>
@@ -74,7 +74,7 @@
         <div><label class="feld-label" :for="'{{ $id }}_lt'">Text</label><input :id="'{{ $id }}_lt'" x-model="linkText" class="feld" maxlength="120" :placeholder="linkArt === 'knopf' ? 'z.B. Jetzt anmelden' : 'Leer = Adresse'"></div>
         <div><label class="feld-label" :for="'{{ $id }}_lu'">Adresse</label><input :id="'{{ $id }}_lu'" x-ref="linkUrl" x-model="linkUrl" class="feld" maxlength="300" placeholder="z.B. www.verein.ch, E-Mail oder eine Seite wählen" list="webseite-links"></div>
         <div x-show="linkArt === 'knopf'"><label class="feld-label" :for="'{{ $id }}_ks'">Farbe des Knopfs</label>
-            <select :id="'{{ $id }}_ks'" x-model="knopfStil" class="feld"><option value="knopf-rot">Rot</option><option value="knopf-nacht">Nachtblau</option><option value="knopf-rahmen">Weiss mit Rahmen</option></select></div>
+            <select :id="'{{ $id }}_ks'" x-model="knopfStil" class="feld"><option value="knopf-rot">Rot</option><option value="knopf-nacht">Anthrazit</option><option value="knopf-rahmen">Weiss mit Rahmen</option></select></div>
         <p x-show="fehler" x-text="fehler" class="text-xs text-rot"></p>
         <div class="flex flex-wrap gap-2">
             <button type="button" class="knopf-rot knopf-klein" x-on:click="linkEinfuegen()" x-text="linkArt === 'knopf' ? 'Knopf einfügen' : 'Link setzen'"></button>
