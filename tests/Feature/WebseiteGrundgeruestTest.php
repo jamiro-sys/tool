@@ -132,4 +132,14 @@ class WebseiteGrundgeruestTest extends OkTestCase
         $this->actingAs($this->person('mitglied'))->get(route('styleguide'))->assertOk()
             ->assertSee('Grundgerüst wie fcmuensterlingen.ch')->assertSee('Kacheln (wie auf fcmuensterlingen.ch)')->assertSee('Nach Gruppen wie fcmuensterlingen.ch')->assertSee('Rot getönt');
     }
+
+    public function test_viele_reiter_bleiben_einzeilig(): void
+    {
+        $this->get(route('webseite.start'))->assertSee('lg:block', false)->assertSee('flex-nowrap', false);
+        foreach (range(1, 3) as $n) {
+            \App\Models\WebseiteSeite::create(['titel' => 'Lange Seite '.$n, 'slug' => 'lange-seite-'.$n, 'sichtbar' => true, 'sortierung' => 90 + $n]);
+        }
+        // Mehr als fuenf Reiter: Leiste erst ab breiten Bildschirmen, sonst Menuesymbol
+        $this->get(route('webseite.start'))->assertSee('xl:block', false)->assertSee('xl:hidden', false)->assertSee('Lange Seite 3');
+    }
 }

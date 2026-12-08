@@ -51,7 +51,9 @@
                 </ul>
             </nav>
         @else
-            {{-- Kopf wie fcmuensterlingen.ch: schmales rotes Band, weisse Leiste mit Vereinslogo links und Menue rechts --}}
+            {{-- Kopf wie fcmuensterlingen.ch: schmales rotes Band, weisse Leiste mit Vereinslogo links und Menue rechts.
+                 Bei vielen Reitern erscheint die Leiste erst ab breiten Bildschirmen, sonst das Menuesymbol (nie zweizeilig). --}}
+            @php $viele = count($reiter) > 5 || collect($reiter)->sum(fn ($r) => mb_strlen($r['name'])) > 50; @endphp
             <div class="h-2.5 bg-rot sm:h-3.5" aria-hidden="true"></div>
             <header class="border-b border-nacht/10 bg-white" data-kopf="verein">
                 <div class="mx-auto flex h-[68px] max-w-6xl items-center gap-4 px-[6%] md:px-[4%] lg:h-[92px]">
@@ -62,22 +64,22 @@
                             <span class="mt-0.5 text-lg text-rot lg:text-2xl">{{ $kopf['zeile2'] }}</span>
                         </span>
                     </a>
-                    <nav class="ml-auto hidden lg:block" aria-label="Hauptmenü">
-                        <ul class="flex flex-wrap items-center justify-end">
+                    <nav class="ml-auto hidden {{ $viele ? 'xl:block' : 'lg:block' }}" aria-label="Hauptmenü">
+                        <ul class="flex flex-nowrap items-center justify-end whitespace-nowrap">
                             @foreach ($reiter as $r)
-                                <li><a href="{{ $r['url'] }}" class="block border-b-2 px-2.5 py-2 font-titel text-[15px] font-bold uppercase xl:px-3.5 {{ $r['aktiv'] ? 'border-rot text-rot' : 'border-transparent text-nacht hover:text-rot' }}" @if ($r['aktiv']) aria-current="page" @endif>{{ $r['name'] }}</a></li>
+                                <li><a href="{{ $r['url'] }}" class="block border-b-2 py-2 font-titel font-bold uppercase {{ $viele ? 'px-2 text-[14px] 2xl:px-3 2xl:text-[15px]' : 'px-2.5 text-[15px] xl:px-3.5' }} {{ $r['aktiv'] ? 'border-rot text-rot' : 'border-transparent text-nacht hover:text-rot' }}" @if ($r['aktiv']) aria-current="page" @endif>{{ $r['name'] }}</a></li>
                             @endforeach
                             <li><a href="{{ route('start') }}" class="ml-2 flex items-center gap-1.5 border border-nacht/20 px-3 py-1.5 font-titel text-[11px] font-bold uppercase tracking-label text-schiefer hover:border-rot hover:text-rot" data-login>
                                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
                                 {{ $eingeloggt ? 'OK-Tool' : 'Login' }}</a></li>
                         </ul>
                     </nav>
-                    <button type="button" class="-mr-2 ml-auto flex h-11 w-11 items-center justify-center text-nacht lg:hidden" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">
+                    <button type="button" class="-mr-2 ml-auto flex h-11 w-11 items-center justify-center text-nacht {{ $viele ? 'xl:hidden' : 'lg:hidden' }}" x-on:click="menue = !menue" :aria-expanded="menue" aria-label="Menü">
                         <svg x-show="!menue" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                         <svg x-show="menue" x-cloak class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
                     </button>
                 </div>
-                <nav x-show="menue" x-cloak x-collapse class="border-t border-nacht/10 lg:hidden" aria-label="Menü">
+                <nav x-show="menue" x-cloak x-collapse class="border-t border-nacht/10 {{ $viele ? 'xl:hidden' : 'lg:hidden' }}" aria-label="Menü">
                     <ul class="divide-y divide-nacht/10">
                         @foreach ($reiter as $r)
                             <li><a href="{{ $r['url'] }}" class="flex items-center gap-3 px-[6%] py-4 font-titel text-base font-bold uppercase {{ $r['aktiv'] ? 'text-rot' : 'text-nacht' }}"><span class="h-5 w-1 {{ $r['aktiv'] ? 'bg-rot' : 'bg-transparent' }}"></span>{{ $r['name'] }}</a></li>
