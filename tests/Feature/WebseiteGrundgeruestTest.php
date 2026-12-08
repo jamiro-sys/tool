@@ -111,7 +111,7 @@ class WebseiteGrundgeruestTest extends OkTestCase
         $this->post(route('admin.webseite.sponsor'), ['name' => 'Bank QQ', 'hauptsponsor' => 1]);
         $this->post(route('admin.webseite.sponsor'), ['name' => 'Ohne QQ']);
         $this->assertSame('Ausrüster', Sponsor::where('name', 'Ausruester QQ')->value('gruppe'));
-        $this->get(route('admin.webseite'))->assertSee('sponsor-gruppen', false)->assertSee('<option value="Co-Sponsoren">', false);
+        $this->get(route('webseite.sponsoren').'?gestalten=1&panel=sponsoren')->assertSee('sponsor-gruppen', false)->assertSee('<option value="Co-Sponsoren">', false);
 
         $b = WebseiteBlock::where('seite', 'sponsoren')->where('typ', 'sponsoren')->first();
         $this->post(route('admin.webseite.block.speichern', $b), ['daten' => ['anzeige' => 'gruppen']])->assertSessionHasNoErrors();

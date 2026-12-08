@@ -1,4 +1,4 @@
-{{-- Dateien aus der Dateiablage: alle freigegebenen oder eine Auswahl --}}
+{{-- Dateien zum Herunterladen, eigene Ablage der Webseite --}}
 @php $dateien = \App\Support\Bausteine::downloads($b); $namen = (array) $b->wert('namen', []); @endphp
 @if ($dateien->isNotEmpty())
     <div class="karte-hell bg-white">

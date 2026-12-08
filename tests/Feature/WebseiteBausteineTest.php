@@ -9,7 +9,9 @@ use App\Models\Halle;
 use App\Models\Sponsor;
 use App\Models\Turnier;
 use App\Models\WebseiteBlock;
+use App\Models\WebseiteDatei;
 use App\Models\WebseiteSeite;
+use App\Models\WebseiteTurnier;
 use App\Support\Bausteine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -51,9 +53,12 @@ class WebseiteBausteineTest extends OkTestCase
         foreach (['start' => ['titel', 'turniere'], 'spielplan' => ['titel', 'turniere'], 'infos' => ['titel', 'karte', 'downloads'], 'sponsoren' => ['titel', 'sponsoren'], 'kontakt' => ['titel', 'kontakt']] as $seite => $typen) {
             $this->assertSame($typen, WebseiteBlock::vonSeite($seite)->pluck('typ')->all(), $seite);
         }
-        $this->actingAs($this->admin())->get(route('admin.webseite'))->assertOk()->assertSee('Seiten und Reiter')->assertSee('Impressum')->assertSee('Kopf- und Fusszeile');
+        $this->actingAs($this->admin())->get(route('webseite.start').'?gestalten=1&panel=seiten')->assertOk()->assertSee('Seiten und Reiter')->assertSee('Impressum')->assertSee('Kopf und Fuss');
         foreach (['start', 'spielplan', 'infos', 'sponsoren', 'kontakt', 'impressum', 'datenschutz'] as $s) {
-            $this->actingAs($this->admin())->get(route('admin.webseite.editor', $s))->assertOk()->assertSee('Baustein hinzufügen')->assertSee('Bildergalerie');
+            // Alte Editor-Adresse fuehrt in den Gestalter der Seite
+            $ziel = \App\Support\Webseite::seitenUrl($s).'?gestalten=1&panel=seite';
+            $this->actingAs($this->admin())->get(route('admin.webseite.editor', $s))->assertRedirect($ziel);
+            $this->actingAs($this->admin())->get($ziel)->assertOk()->assertSee('Baustein hinzufügen')->assertSee('Bildergalerie')->assertSee('data-panel="seite"', false);
         }
         $this->actingAs($this->admin())->get('/admin/verwaltung/webseite/editor/gibtsnicht')->assertNotFound();
         // Ohne Inhalt: "Die Infos folgen"
@@ -120,11 +125,10 @@ class WebseiteBausteineTest extends OkTestCase
     public function test_jeder_baustein_erscheint(): void
     {
         Storage::fake('local');
-        $a = $this->turnier();
-        $a->verknuepfungen()->create(['titel' => 'Spielplan', 'url' => 'https://www.turnieragenda.ch/qq', 'werkzeug' => 'turnieragenda']);
+        WebseiteTurnier::create(['name' => 'Dez QQ', 'datum_von' => today()->addDays(20), 'datum_bis' => today()->addDays(21), 'halle' => 'Halle QQ', 'link' => 'https://www.turnieragenda.ch/qq']);
         Sponsor::create(['name' => 'Bank QQ', 'hauptsponsor' => false]);
-        Storage::disk('local')->put('dokumente/r.pdf', '%PDF qq');
-        $d = Dokument::create(['titel' => 'Reglement QQ', 'typ' => 'datei', 'pfad' => 'dokumente/r.pdf', 'mime' => 'application/pdf', 'user_id' => $this->admin()->id]);
+        Storage::disk('local')->put('webseite/dateien/r.pdf', '%PDF qq');
+        $d = WebseiteDatei::create(['titel' => 'Reglement QQ', 'pfad' => 'webseite/dateien/r.pdf', 'original_name' => 'r.pdf', 'mime' => 'application/pdf']);
         $seite = WebseiteSeite::create(['titel' => 'Alles QQ', 'slug' => 'alles-qq', 'sichtbar' => true, 'sortierung' => 70]);
         $k = 'seite-'.$seite->id;
 
@@ -136,7 +140,7 @@ class WebseiteBausteineTest extends OkTestCase
             'video' => [['titel' => 'Video QQ', 'url' => 'https://youtu.be/dQw4w9WgXcQ'], [], ['Video QQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']],
             'knopf' => [['knoepfe' => [['text' => 'Knopf QQ', 'link' => '/spielplan', 'stil' => 'nacht'], ['text' => '', 'link' => '']], 'ausrichtung' => 'mitte'], [], ['Knopf QQ', 'knopf-nacht', 'justify-center']],
             'links' => [['titel' => 'Links QQ', 'eintraege' => [['text' => 'Link QQ', 'link' => 'https://example.ch', 'info' => 'Info QQ']]], [], ['Links QQ', 'Link QQ', 'Info QQ', 'data-links']],
-            'downloads' => [['titel' => 'Dateien QQ', 'quelle' => 'auswahl', 'dokumente' => [$d->id]], [], ['Dateien QQ', 'Reglement QQ', route('webseite.download', $d)]],
+            'downloads' => [['titel' => 'Dateien QQ', 'dateien' => [$d->id]], [], ['Dateien QQ', 'Reglement QQ', route('webseite.download', $d)]],
             'tabelle' => [['titel' => 'Zeiten QQ', 'inhalt' => "Zeit | Kategorie\n09.00 | Junioren F", 'kopfzeile' => 1], [], ['Zeiten QQ', '<th', 'Junioren F']],
             'karte' => [['titel' => 'Parkplatz QQ', 'quelle' => 'adresse', 'name' => 'Turnhalle QQ', 'adresse' => 'Dorfstrasse 1', 'lat' => '47.6', 'lon' => '9.25'], [], ['Parkplatz QQ', 'Turnhalle QQ', 'openstreetmap.org/export/embed.html']],
             'turniere' => [['titel' => 'Turniere QQ', 'anzeige' => 'kommende', 'band' => 1], [], ['Turniere QQ', 'Nächstes Turnier', 'https://www.turnieragenda.ch/qq']],
@@ -168,12 +172,11 @@ class WebseiteBausteineTest extends OkTestCase
                 $antwort->assertSee($text, false);
             }
         }
-        // Datei aus dem Download-Baustein ist herunterladbar, ohne unter Downloads freigegeben zu sein
-        $this->assertFalse($d->fresh()->oeffentlich);
+        // Datei aus dem Download-Baustein ist herunterladbar
         $this->get(route('webseite.download', $d))->assertOk();
 
-        // Editor zeigt alle Bausteine mit Formular
-        $editor = $this->actingAs($this->admin())->get(route('admin.webseite.seite.bearbeiten', $seite))->assertOk();
+        // Gestalter zeigt alle Bausteine mit Formular
+        $editor = $this->actingAs($this->admin())->get('/alles-qq?gestalten=1')->assertOk();
         foreach (array_keys($faelle) as $typ) {
             $editor->assertSee('data-baustein-formular="'.$typ.'"', false);
         }
@@ -208,7 +211,7 @@ class WebseiteBausteineTest extends OkTestCase
 
         // Editor: Werkzeugleiste ueber formatierten Texten und Liste der eigenen Seiten als Linkziele
         $this->neu($k, 'text');
-        $this->actingAs($this->admin())->get(route('admin.webseite.seite.bearbeiten', $seite))->assertOk()
+        $this->actingAs($this->admin())->get('/links-qq?gestalten=1')->assertOk()
             ->assertSee('data-texteditor', false)->assertSee('<datalist id="webseite-links">', false)->assertSee('value="/links-qq"', false)->assertSee('value="/spielplan"', false);
     }
 
@@ -241,11 +244,12 @@ class WebseiteBausteineTest extends OkTestCase
         $this->speichern($text, ['text' => 'Neu QQ'], ['gestalten' => 1])->assertRedirectContains('/infos?gestalten=1#baustein-'.$text->id);
         $this->actingAs($admin)->post(route('admin.webseite.block.verschieben', $text), ['richtung' => 'runter', 'gestalten' => 1])->assertRedirectContains('/infos?gestalten=1');
         $this->actingAs($admin)->delete(route('admin.webseite.block.loeschen', $leer), ['gestalten' => 1])->assertRedirect(url('/infos').'?gestalten=1');
-        // Ohne gestalten wie bisher in die Liste
-        $this->speichern($text, ['text' => 'Neu QQ'])->assertRedirectContains(route('admin.webseite.editor', 'infos'));
+        // Bearbeitet wird nur noch im Gestalter, auch ohne Angabe
+        $this->speichern($text, ['text' => 'Neu QQ'])->assertRedirectContains('/infos?gestalten=1#baustein-'.$text->id);
 
-        // Admin-Uebersicht fuehrt zum Gestalten
-        $this->actingAs($admin)->get(route('admin.webseite'))->assertSee('Webseite gestalten')->assertSee(url('/infos').'?gestalten=1', false);
+        // Leiste: Einstellungen der Webseite, diese Seite, Fertig fuehrt auf die Seite
+        $this->actingAs($admin)->get('/infos?gestalten=1')->assertSee('data-webseite-einstellungen', false)->assertSee('data-diese-seite', false)
+            ->assertSee('data-panel="kopf"', false)->assertSee('data-panel="turniere"', false)->assertSee('data-panel="sponsoren"', false)->assertSee('href="'.url('/infos').'" class="ml-auto', false);
     }
 
     public function test_downloads_verwalten_und_hochladen(): void
@@ -253,47 +257,46 @@ class WebseiteBausteineTest extends OkTestCase
         Storage::fake('local');
         $admin = $this->admin();
         $seite = WebseiteSeite::create(['titel' => 'Dl QQ', 'slug' => 'dl-qq', 'sichtbar' => true, 'sortierung' => 70]);
-        $doks = collect(['Reglement QQ', 'Spielplan QQ', 'Anfahrt QQ'])->map(function ($t, $n) use ($admin) {
-            Storage::disk('local')->put("dokumente/d$n.pdf", '%PDF qq');
-
-            return Dokument::create(['titel' => $t, 'typ' => 'datei', 'pfad' => "dokumente/d$n.pdf", 'original_name' => "d$n.pdf", 'mime' => 'application/pdf', 'user_id' => $admin->id]);
-        });
+        // Dateien in der Dateiablage des OK-Tools stehen hier nicht zur Wahl
+        Storage::disk('local')->put('dokumente/intern.pdf', '%PDF qq');
+        Dokument::create(['titel' => 'Intern QQ', 'typ' => 'datei', 'pfad' => 'dokumente/intern.pdf', 'mime' => 'application/pdf', 'user_id' => $admin->id]);
         $b = $this->neu('seite-'.$seite->id, 'downloads');
 
-        // Auswahl in eigener Reihenfolge, Anzeigename, doppelte fallen weg
-        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl', 'dokumente' => [$doks[2]->id, $doks[0]->id, $doks[2]->id], 'namen' => [$doks[0]->id => 'Reglement 2027']])->assertSessionHasNoErrors();
-        $this->assertSame([$doks[2]->id, $doks[0]->id], $b->fresh()->daten['dokumente']);
-        // Editor zeigt die gewaehlten Dateien in dieser Reihenfolge und die anderen als Katalog
+        // Direkt hochladen, Reihenfolge wie gewaehlt
+        $this->speichern($b, ['titel' => 'Unterlagen'], ['neue_dateien' => [UploadedFile::fake()->create('Reglement QQ.pdf', 30, 'application/pdf'), UploadedFile::fake()->create('Anfahrt QQ.pdf', 10, 'application/pdf'),
+            UploadedFile::fake()->create('Liste QQ.xlsx', 10)]])->assertSessionHasNoErrors();
+        [$reglement, $anfahrt, $liste] = WebseiteDatei::orderBy('id')->get()->all();
+        $this->assertSame([$reglement->id, $anfahrt->id, $liste->id], $b->fresh()->daten['dateien']);
+        $this->assertSame('Reglement QQ', $reglement->titel);
+        $this->assertSame(1, Dokument::count());
+
+        // Neu ordnen, Anzeigename, doppelte fallen weg, eine entfernen
+        $this->speichern($b, ['titel' => 'Unterlagen', 'dateien' => [$anfahrt->id, $reglement->id, $anfahrt->id], 'namen' => [$reglement->id => 'Reglement 2027']])->assertSessionHasNoErrors();
+        $this->assertSame([$anfahrt->id, $reglement->id], $b->fresh()->daten['dateien']);
+        // Nicht mehr verwendet: geloescht
+        $this->assertNull(WebseiteDatei::find($liste->id));
+        Storage::disk('local')->assertMissing($liste->pfad);
+
         $html = $this->actingAs($admin)->get('/dl-qq?gestalten=1')->assertOk()->assertSee('data-downloads-editor', false)->getContent();
-        // Alpine-Daten: zuerst die Auswahl (Anfahrt, Reglement mit Anzeigename), danach der Katalog
-        $roh = str_replace(['\\u0022', '\\u0027', '\\/'], ['"', "'", '/'], html_entity_decode($html));
-        $this->assertMatchesRegularExpression('/auswahl: JSON.parse\(.*?"id":'.$doks[2]->id.'.*?"id":'.$doks[0]->id.'.*?"name":"Reglement 2027"/s', $roh);
+        $this->assertStringNotContainsString('Intern QQ', $html);
         auth()->logout();
-        $this->get('/dl-qq')->assertSeeInOrder(['Anfahrt QQ', 'Reglement 2027'])->assertDontSee('Spielplan QQ');
-        $this->get(route('webseite.download', $doks[0]))->assertOk();
-        $this->get(route('webseite.download', $doks[1]))->assertNotFound();
+        $this->get('/dl-qq')->assertSeeInOrder(['Anfahrt QQ', 'Reglement 2027'])->assertDontSee('Liste QQ');
+        $this->get(route('webseite.download', $reglement))->assertOk();
+        $this->get(route('webseite.download', $liste->id))->assertNotFound();
 
-        // Neue Dateien direkt im Baustein hochladen: landen in der Dateiablage unter Allgemein / Webseite und hinten in der Liste
-        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl', 'dokumente' => [$doks[0]->id]],
-            ['neue_dateien' => [UploadedFile::fake()->create('Hallenplan 2027.pdf', 30, 'application/pdf'), UploadedFile::fake()->create('Liste.xlsx', 10)]])->assertSessionHasNoErrors();
-        $ids = $b->fresh()->daten['dokumente'];
-        $this->assertCount(3, $ids);
-        $this->assertSame($doks[0]->id, $ids[0]);
-        $neu = Dokument::find($ids[1]);
-        $this->assertSame('Hallenplan 2027', $neu->titel);
-        $this->assertSame('Webseite', $neu->ordner->name);
-        $this->assertNull($neu->ressort_id);
+        // Dieselbe Datei in einem zweiten Baustein: bleibt, wenn sie aus dem ersten entfernt wird
+        $zwei = $this->neu('seite-'.$seite->id, 'downloads');
+        $this->speichern($zwei, ['titel' => 'Auch', 'dateien' => [$reglement->id]])->assertSessionHasNoErrors();
+        $this->speichern($b, ['titel' => 'Unterlagen', 'dateien' => [$anfahrt->id]])->assertSessionHasNoErrors();
+        $this->assertNotNull($reglement->fresh());
+        // Versteckte Seite: nicht herunterladbar
+        $seite->update(['sichtbar' => false]);
         auth()->logout();
-        $this->get(route('webseite.download', $neu))->assertOk();
-        // Entfernt: nicht mehr herunterladbar, bleibt aber in der Dateiablage
-        $this->get(route('webseite.download', $doks[2]))->assertNotFound();
-        $this->assertNotNull($doks[2]->fresh());
+        $this->get(route('webseite.download', $anfahrt))->assertNotFound();
 
-        // Unerlaubte Dateitypen
-        $this->speichern($b, ['quelle' => 'auswahl'], ['neue_dateien' => [UploadedFile::fake()->createWithContent('x.svg', '<svg onload="alert(1)"/>')]])->assertSessionHasErrors('neue_dateien.0');
-        // Alles entfernen geht
-        $this->speichern($b, ['titel' => 'Unterlagen', 'quelle' => 'auswahl'])->assertSessionHasNoErrors();
-        $this->assertSame([], $b->fresh()->daten['dokumente']);
+        // Unerlaubte Dateitypen und fremde IDs
+        $this->speichern($b, [], ['neue_dateien' => [UploadedFile::fake()->createWithContent('x.svg', '<svg onload="alert(1)"/>')]])->assertSessionHasErrors('neue_dateien.0');
+        $this->speichern($b, ['dateien' => [99999]])->assertSessionHasErrors('daten.dateien.0');
     }
 
     public function test_hintergrund_nur_aus_palette(): void
@@ -470,7 +473,7 @@ class WebseiteBausteineTest extends OkTestCase
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
 
         // Editor zeigt die Werte ebenfalls maskiert
-        $editor = $this->actingAs($this->admin())->get(route('admin.webseite.seite.bearbeiten', substr($k, 6)))->getContent();
+        $editor = $this->actingAs($this->admin())->get(\App\Support\Webseite::seitenUrl($k).'?gestalten=1')->assertOk()->getContent();
         $this->assertStringNotContainsString('<script>alert', $editor);
     }
 
@@ -491,6 +494,8 @@ class WebseiteBausteineTest extends OkTestCase
 
         Schema::dropIfExists('webseite_bloecke');
         (include database_path('migrations/2026_12_01_000100_webseite_bloecke.php'))->up();
+        // Downloads kommen danach als eigene Kopie in die Ablage der Webseite
+        (include database_path('migrations/2026_12_09_000200_webseite_dateien.php'))->uebernehmen();
 
         $this->assertSame(['bild', 'titel', 'turniere'], WebseiteBlock::vonSeite('start')->pluck('typ')->all());
         $this->assertSame('Hallo QQ', WebseiteBlock::where('seite', 'start')->where('typ', 'titel')->first()->wert('text'));
@@ -499,20 +504,27 @@ class WebseiteBausteineTest extends OkTestCase
         $this->assertSame('alt@example.ch', WebseiteBlock::where('seite', 'kontakt')->where('typ', 'kontakt')->first()->wert('email'));
         $eigen = WebseiteBlock::vonSeite('seite-'.$seite->id)->get();
         $this->assertSame(['titel', 'bild', 'text', 'downloads'], $eigen->pluck('typ')->all());
-        $this->assertSame([$d->id], $eigen->last()->wert('dokumente'));
+        $kopie = WebseiteDatei::where('dokument_id', $d->id)->firstOrFail();
+        $this->assertSame([$kopie->id], $eigen->last()->wert('dateien'));
+        $this->assertNotSame($d->pfad, $kopie->pfad);
         $this->assertTrue($eigen[2]->wert('akzent'));
 
         $this->get(route('webseite.start'))->assertSee('Hallo QQ')->assertSee('data-bild="voll"', false)->assertSee('Hallencup QQ')->assertSee('Die nächsten Turnierdaten folgen');
         $this->get(route('webseite.infos'))->assertSee('Bus QQ')->assertSee('Grill QQ')->assertSee('Anfahrt und Parkieren');
         $this->get(route('webseite.kontakt'))->assertSee('Ruf an QQ')->assertSee('mailto:alt@example.ch', false);
         $this->get('/internes-hallenturnier')->assertSee('<h3>Alt QQ</h3>', false)->assertSee('Plan QQ');
-        $this->get(route('webseite.download', $d))->assertOk();
+        $this->get(route('webseite.download', $kopie))->assertOk();
+        // Alter Link aus der Zeit der Dateiablage leitet weiter; die Datei im Tool zu loeschen trifft die Webseite nicht
+        $this->get('/downloads/'.$d->id)->assertStatus(301)->assertRedirect(route('webseite.download', $kopie));
+        $d->delete();
+        Storage::disk('local')->delete('dokumente/p.pdf');
+        $this->get(route('webseite.download', $kopie))->assertOk();
         $this->assertSame(DB::table('webseite_bloecke')->count(), WebseiteBlock::count());
     }
 
     public function test_turniere_im_spielplan_und_countdown(): void
     {
-        $a = $this->turnier();
+        $a = WebseiteTurnier::create(['name' => 'Dez QQ', 'datum_von' => today()->addDays(20), 'datum_bis' => today()->addDays(21), 'halle' => 'Halle QQ', 'ort' => 'Altnau', 'adresse' => 'Schulweg 1']);
         $this->get(route('webseite.spielplan'))->assertSee('Kommende Turniere')->assertSee($a->webseiteDatum());
         $this->get(route('webseite.infos'))->assertSee('Schulweg 1')->assertDontSee('Die Infos folgen');
         $c = $this->neu('start', 'countdown');

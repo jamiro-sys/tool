@@ -189,10 +189,10 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::post('/turniere/{turnier?}', [Admin\EinstellungenController::class, 'turnier'])->name('turniere.speichern');
 
         Route::get('/webseite', [Admin\WebseiteController::class, 'index'])->name('webseite');
-        Route::post('/webseite/turniere/{ausgabe}', [Admin\WebseiteController::class, 'turnier'])->name('webseite.turnier');
+        Route::post('/webseite/turniere/{turnier?}', [Admin\WebseiteController::class, 'turnier'])->name('webseite.turnier');
+        Route::delete('/webseite/turniere/{turnier}', [Admin\WebseiteController::class, 'turnierLoeschen'])->name('webseite.turnier.loeschen');
         Route::post('/webseite/sponsoren/{sponsor?}', [Admin\WebseiteController::class, 'sponsor'])->name('webseite.sponsor');
         Route::delete('/webseite/sponsoren/{sponsor}', [Admin\WebseiteController::class, 'sponsorLoeschen'])->name('webseite.sponsor.loeschen');
-        Route::post('/webseite/downloads/{dokument}', [Admin\WebseiteController::class, 'download'])->name('webseite.download');
         Route::post('/webseite/reiter', [Admin\WebseiteController::class, 'reiter'])->name('webseite.reiter');
         Route::post('/webseite/ankuendigung', [Admin\WebseiteController::class, 'ankuendigung'])->name('webseite.ankuendigung');
         Route::get('/webseite/seiten/neu', [Admin\WebseiteController::class, 'seiteNeu'])->name('webseite.seite.neu');
@@ -227,7 +227,8 @@ Route::controller(WebseiteController::class)->name('webseite.')->group(function 
     Route::get('/kontakt', 'kontakt')->name('kontakt');
     Route::get('/impressum', 'impressum')->name('impressum');
     Route::get('/datenschutz', 'datenschutz')->name('datenschutz');
-    Route::get('/downloads/{dokument}', 'download')->name('download');
+    Route::get('/download/{datei}', 'download')->whereNumber('datei')->name('download');
+    Route::get('/downloads/{dokument}', 'alterDownload')->whereNumber('dokument')->name('download.alt');
     Route::get('/sponsoren/{sponsor}/logo', 'logo')->name('logo');
     Route::get('/bilder/{datei}', 'bild')->where('datei', '[A-Za-z0-9]{24}\.(jpg|png)')->name('bild');
 });

@@ -229,6 +229,7 @@ span.flatpickr-weekday { color: theme('colors.beton.DEFAULT'); font-size: 10px; 
 /* Am PC rueckt die Seite beim offenen Bearbeitungsfeld nach links, damit nichts verdeckt ist */
 @media (min-width: 1024px) {
     html.gestalten-offen body { padding-right: 440px; }
+    html.gestalten-offen [data-gestalten-leiste] { right: 440px; }
 }
 @media (hover: none) {
     /* Am Handy gibt es kein Ueberfahren: Leiste und Einfuegen unter dem Baustein zeigen, ohne Inhalt zu verdecken */

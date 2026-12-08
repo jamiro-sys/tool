@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Ausgabe;
-use App\Models\Dokument;
 use App\Models\Sponsor;
 use App\Models\WebseiteBlock;
 use Closure;
@@ -27,7 +25,7 @@ class Bausteine
         'video' => ['Video', 'YouTube- oder Vimeo-Video, lädt erst nach einem Klick.', 'video'],
         'knopf' => ['Knöpfe', 'Bis zu vier Knöpfe, z. B. Anmelden oder Spielplan.', 'knopf'],
         'links' => ['Links', 'Liste mit Links, z. B. Verband, Anmeldung, Partner, Fotos.', 'links'],
-        'downloads' => ['Downloads', 'Dateien aus der Dateiablage zum Herunterladen.', 'download'],
+        'downloads' => ['Downloads', 'Dateien zum Herunterladen, direkt hier hochgeladen.', 'download'],
         'tabelle' => ['Tabelle', 'Einfache Tabelle, z. B. Spielzeiten oder Kategorien.', 'tabelle'],
         'karte' => ['Karte', 'Halle oder Adresse mit Karte von OpenStreetMap.', 'karte'],
         'turniere' => ['Turnierliste', 'Turnierkarten mit Datum, Halle und Spielplan-Link.', 'pokal'],
@@ -265,7 +263,7 @@ class Bausteine
             'video' => ['titel' => '', 'url' => '', 'text' => ''],
             'knopf' => ['knoepfe' => [], 'ausrichtung' => 'links'],
             'links' => ['titel' => '', 'eintraege' => []],
-            'downloads' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => [], 'namen' => []],
+            'downloads' => ['titel' => 'Downloads', 'dateien' => [], 'namen' => []],
             'tabelle' => ['titel' => '', 'inhalt' => '', 'kopfzeile' => true],
             'karte' => ['titel' => '', 'quelle' => 'adresse', 'name' => '', 'adresse' => '', 'lat' => '', 'lon' => ''],
             'turniere' => ['titel' => 'Turniere', 'anzeige' => 'kommende', 'band' => false],
@@ -310,7 +308,7 @@ class Bausteine
                 'daten.knoepfe.*.stil' => ['nullable', Rule::in(['rot', 'nacht', 'rahmen'])], 'daten.ausrichtung' => ['required', Rule::in(['links', 'mitte'])]],
             'links' => $titel + ['daten.eintraege' => ['nullable', 'array', 'max:30'], 'daten.eintraege.*.text' => ['nullable', 'string', 'max:80'], 'daten.eintraege.*.link' => [...self::LINK, 'required_with:daten.eintraege.*.text,daten.eintraege.*.info'],
                 'daten.eintraege.*.info' => ['nullable', 'string', 'max:160']],
-            'downloads' => $titel + ['daten.quelle' => ['required', Rule::in(['freigegeben', 'auswahl'])], 'daten.dokumente' => ['nullable', 'array', 'max:100'], 'daten.dokumente.*' => ['integer', 'exists:dokumente,id'],
+            'downloads' => $titel + ['daten.dateien' => ['nullable', 'array', 'max:100'], 'daten.dateien.*' => ['integer', 'exists:webseite_dateien,id'],
                 'daten.namen' => ['nullable', 'array'], 'daten.namen.*' => ['nullable', 'string', 'max:200'],
                 'neue_dateien' => ['nullable', 'array', 'max:20'], 'neue_dateien.*' => ['file', 'max:51200', 'mimes:'.implode(',', self::DOWNLOAD_ENDUNGEN)]],
             'tabelle' => $titel + ['daten.inhalt' => ['nullable', 'string', 'max:10000'], 'daten.kopfzeile' => ['nullable', 'boolean']],
@@ -472,25 +470,15 @@ class Bausteine
                     ->take(30)->values()->all();
                 break;
             case 'downloads':
-                // Reihenfolge wie im Formular, nur Dateien (keine Links), keine doppelten
-                $ids = array_values(array_unique(array_map('intval', (array) ($neu['dokumente'] ?? []))));
-                $gueltig = Dokument::whereIn('id', $ids)->where('typ', 'datei')->pluck('id')->map(fn ($i) => (int) $i)->all();
+                // Reihenfolge wie im Formular, keine doppelten; nur eigene Dateien der Webseite
+                $ids = array_values(array_unique(array_map('intval', (array) ($neu['dateien'] ?? []))));
+                $gueltig = \App\Models\WebseiteDatei::whereIn('id', $ids)->pluck('id')->map(fn ($i) => (int) $i)->all();
                 $ids = array_values(array_filter($ids, fn ($i) => in_array($i, $gueltig, true)));
-                // Neue Dateien landen in der Dateiablage unter Allgemein / Webseite und kommen ans Ende der Liste
-                $neueDateien = (array) $request->file('neue_dateien', []);
-                if ($neueDateien) {
-                    $ordner = \App\Models\Ordner::firstOrCreate(['ressort_id' => null, 'name' => 'Webseite']);
-                    foreach ($neueDateien as $datei) {
-                        $name = $datei->getClientOriginalName();
-                        $ids[] = Dokument::create([
-                            'ressort_id' => null, 'ordner_id' => $ordner->id, 'user_id' => $request->user()?->id,
-                            'titel' => \App\Support\Dateiname::titel($name), 'typ' => 'datei',
-                            'pfad' => $datei->store('dokumente/allgemein', 'local'), 'original_name' => $name,
-                            'groesse' => $datei->getSize(), 'mime' => $datei->getMimeType(),
-                        ])->id;
-                    }
+                // Neue Dateien kommen ans Ende der Liste (eigene Ablage der Webseite, nicht in die Dateiablage des Tools)
+                foreach ((array) $request->file('neue_dateien', []) as $datei) {
+                    $ids[] = \App\Models\WebseiteDatei::hochladen($datei)->id;
                 }
-                $d['dokumente'] = $ids;
+                $d['dateien'] = $ids;
                 $namen = (array) ($neu['namen'] ?? []);
                 $d['namen'] = collect($ids)->mapWithKeys(fn ($i) => [(string) $i => trim((string) ($namen[$i] ?? $namen[(string) $i] ?? ''))])->filter()->all();
                 break;
@@ -597,20 +585,20 @@ class Bausteine
         return $zeilen->map(fn ($z) => array_pad($z, $spalten, ''))->all();
     }
 
-    /** Freigegebene Turniere, einmal pro Anfrage geladen. */
+    /** Sichtbare Turniere der Webseite (eigene Liste im Gestalter), einmal pro Anfrage geladen. */
     public static function turniere(): Collection
     {
-        return self::merken('turniere', fn () => Ausgabe::aufWebseite()->with(['turnier', 'halle', 'verknuepfungen'])->orderBy('datum_von')->get());
+        return self::merken('turniere', fn () => \App\Models\WebseiteTurnier::where('sichtbar', true)->reihenfolge()->get());
     }
 
     public static function kommende(): Collection
     {
-        return self::turniere()->reject(fn (Ausgabe $a) => $a->istVorbei())->values();
+        return self::turniere()->reject(fn (\App\Models\WebseiteTurnier $a) => $a->istVorbei())->values();
     }
 
     public static function vergangene(): Collection
     {
-        return self::turniere()->filter(fn (Ausgabe $a) => $a->istVorbei())->sortByDesc('datum_von')->take(6)->values();
+        return self::turniere()->filter(fn (\App\Models\WebseiteTurnier $a) => $a->istVorbei())->sortByDesc('datum_von')->take(6)->values();
     }
 
     public static function sponsoren(): Collection
@@ -629,44 +617,12 @@ class Bausteine
         return $attr->get('webseite.'.$schluessel);
     }
 
-    /** Dateien eines Download-Bausteins. */
+    /** Dateien eines Download-Bausteins, in der gewaehlten Reihenfolge. */
     public static function downloads(WebseiteBlock $b): Collection
     {
-        $q = Dokument::where('typ', 'datei');
-        if ($b->wert('quelle') === 'freigegeben') {
-            return $q->where('oeffentlich', true)->orderBy('titel')->get();
-        }
-        $ids = (array) $b->wert('dokumente', []);
+        $ids = array_map('intval', (array) $b->wert('dateien', []));
 
-        return $q->whereIn('id', $ids)->get()->sortBy(fn ($d) => array_search($d->id, $ids))->values();
-    }
-
-    /** Ist eine Datei in einem sichtbaren Download-Baustein einer sichtbaren Seite ausgewaehlt? */
-    /**
-     * Wo steht eine Datei in einem Downloads-Baustein (eigene Auswahl)? Dokument-ID => Seitennamen.
-     *
-     * @return array<int, list<string>>
-     */
-    public static function downloadVerwendung(): array
-    {
-        $aus = [];
-        foreach (WebseiteBlock::where('typ', 'downloads')->get() as $b) {
-            if ($b->wert('quelle') !== 'auswahl') {
-                continue;
-            }
-            foreach ((array) $b->wert('dokumente', []) as $id) {
-                $aus[(int) $id][] = Webseite::seitenName($b->seite).($b->sichtbar ? '' : ' (versteckt)');
-            }
-        }
-
-        return array_map(fn ($l) => array_values(array_unique($l)), $aus);
-    }
-
-    public static function dateiFreigegeben(Dokument $d): bool
-    {
-        return WebseiteBlock::where('typ', 'downloads')->where('sichtbar', true)->get()
-            ->contains(fn (WebseiteBlock $b) => in_array($d->id, array_map('intval', (array) $b->wert('dokumente', [])), true)
-                && $b->wert('quelle') === 'auswahl' && Webseite::seiteSichtbar($b->seite));
+        return \App\Models\WebseiteDatei::whereIn('id', $ids ?: [0])->get()->sortBy(fn ($d) => array_search($d->id, $ids, true))->values();
     }
 
     /** Zielzeit des Countdowns als ISO-Zeit, oder null. */
@@ -679,7 +635,7 @@ class Bausteine
             }
             $ziel = \Illuminate\Support\Carbon::parse($datum.' '.($b->wert('zeit') ?: '00:00'), config('app.timezone'));
         } else {
-            $a = self::kommende()->first(fn (Ausgabe $a) => $a->datum_von->isFuture() || $a->datum_von->isToday());
+            $a = self::kommende()->first(fn (\App\Models\WebseiteTurnier $a) => $a->datum_von->isFuture() || $a->datum_von->isToday());
             if (! $a) {
                 return null;
             }
@@ -722,14 +678,14 @@ class Bausteine
     }
 
     /** Turnier, das gerade laeuft (heute zwischen erstem und letztem Turniertag), fuer den Countdown. */
-    public static function laufendesTurnier(WebseiteBlock $b): ?Ausgabe
+    public static function laufendesTurnier(WebseiteBlock $b): ?\App\Models\WebseiteTurnier
     {
         if ($b->wert('ziel') === 'datum') {
             return null;
         }
         $heute = now()->startOfDay();
 
-        return self::kommende()->first(fn (Ausgabe $a) => $a->datum_von->copy()->startOfDay()->lte($heute) && ($a->datum_bis ?? $a->datum_von)->copy()->startOfDay()->gte($heute));
+        return self::kommende()->first(fn (\App\Models\WebseiteTurnier $a) => $a->datum_von->copy()->startOfDay()->lte($heute) && ($a->datum_bis ?? $a->datum_von)->copy()->startOfDay()->gte($heute));
     }
 
     /** Klassen der Flaeche je Hintergrund. */
@@ -755,7 +711,7 @@ class Bausteine
             'video' => ($v = self::video($t('url'))) ? $v['anbieter'].' '.$v['id'] : 'Noch kein Video',
             'knopf' => collect((array) $b->wert('knoepfe', []))->pluck('text')->implode(', ') ?: 'Noch keine Knöpfe',
             'links' => ($n = count((array) $b->wert('eintraege', []))) ? $n.' '.($n === 1 ? 'Link' : 'Links').': '.collect((array) $b->wert('eintraege', []))->pluck('text')->implode(', ') : 'Noch keine Links',
-            'downloads' => $b->wert('quelle') === 'freigegeben' ? 'Alle freigegebenen Dateien' : count((array) $b->wert('dokumente', [])).' Dateien',
+            'downloads' => count((array) $b->wert('dateien', [])).' Dateien',
             'tabelle' => count(self::tabelle($t('inhalt'))).' Zeilen',
             'karte' => $b->wert('quelle') === 'turniere' ? 'Hallen der kommenden Turniere' : ($t('name') ?: $t('adresse')),
             'turniere' => ['kommende' => 'Kommende Turniere', 'beide' => 'Kommende und Resultate', 'resultate' => 'Resultate'][$b->wert('anzeige')] ?? '',

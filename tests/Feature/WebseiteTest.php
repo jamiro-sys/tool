@@ -7,9 +7,10 @@ use App\Models\Dokument;
 use App\Models\Halle;
 use App\Models\Sponsor;
 use App\Models\Turnier;
-use App\Models\Verknuepfung;
 use App\Models\WebseiteBlock;
+use App\Models\WebseiteDatei;
 use App\Models\WebseiteSeite;
+use App\Models\WebseiteTurnier;
 use App\Support\Textformat;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -53,20 +54,83 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($this->person('mitglied'))->get(route('webseite.start'))->assertSee('Zum OK-Tool');
     }
 
-    public function test_turniere_nur_freigegeben_und_ohne_interne_daten(): void
+    protected function webTurnier(array $werte = []): WebseiteTurnier
     {
+        return WebseiteTurnier::create($werte + ['name' => 'Hallencup QQ', 'datum_von' => today()->addDays(20), 'datum_bis' => today()->addDays(21),
+            'halle' => 'Halle QQ', 'ort' => 'Altnau', 'adresse' => 'Schulweg 1']);
+    }
+
+    public function test_turniere_der_webseite_unabhaengig_vom_tool(): void
+    {
+        // Ein Turnier im OK-Tool erscheint nicht von selbst
         $a = $this->turnier(['webseite_text' => 'Junioren E und F']);
         $a->verknuepfungen()->create(['titel' => 'Spielplan', 'url' => 'https://www.turnieragenda.ch/qq', 'werkzeug' => 'turnieragenda']);
-        $versteckt = $this->turnier(['titel' => 'Feb QQ', 'turnier_id' => Turnier::where('kurz', 'FEB')->value('id'), 'auf_webseite' => false, 'datum_von' => today()->addDays(80), 'datum_bis' => null]);
+        $this->get(route('webseite.start'))->assertOk()->assertDontSee('Halle QQ')->assertDontSee('Interne Turniernotiz');
 
+        $t = $this->webTurnier(['text' => 'Junioren E und F', 'link' => 'https://www.turnieragenda.ch/qq']);
+        $versteckt = $this->webTurnier(['name' => 'Feb QQ', 'sichtbar' => false, 'datum_von' => today()->addDays(80), 'datum_bis' => null]);
         $seite = $this->get(route('webseite.start'))->assertOk();
         $seite->assertSee('Halle QQ')->assertSee('Altnau')->assertSee('Junioren E und F')->assertSee('https://www.turnieragenda.ch/qq')->assertSee('Nächstes Turnier');
-        $seite->assertSee($a->webseiteDatum());
-        $seite->assertDontSee('Interne Turniernotiz')->assertDontSee('Geheim Hallenwart')->assertDontSee('Interne Hallennotiz');
-        $seite->assertDontSee($versteckt->webseiteDatum());
-
+        $seite->assertSee($t->webseiteDatum())->assertDontSee($versteckt->webseiteDatum())->assertDontSee('Geheim Hallenwart');
         $this->get(route('webseite.spielplan'))->assertSee('https://www.turnieragenda.ch/qq');
-        $this->get(route('webseite.infos'))->assertSee('Schulweg 1')->assertDontSee('Geheim Hallenwart');
+        $this->get(route('webseite.infos'))->assertSee('Schulweg 1');
+
+        // Aenderungen und Loeschen im Tool aendern die Webseite nicht
+        $a->update(['datum_von' => today()->addDays(200), 'webseite_text' => 'Anders']);
+        $a->delete();
+        $this->get(route('webseite.start'))->assertSee($t->webseiteDatum())->assertSee('Junioren E und F');
+    }
+
+    public function test_turniere_im_gestalter_erfassen_und_aus_tool_uebernehmen(): void
+    {
+        $admin = $this->person('admin');
+        $a = $this->turnier(['webseite_text' => 'Kategorien QQ']);
+        $a->verknuepfungen()->create(['titel' => 'Spielplan', 'url' => 'https://www.turnieragenda.ch/vv', 'werkzeug' => 'turnieragenda']);
+
+        // Vorschlag aus dem OK-Tool fuellt nur das Formular
+        $this->actingAs($admin)->get(route('webseite.start').'?gestalten=1&panel=turniere&von_turnier='.$a->id)->assertOk()
+            ->assertSee('data-panel="turniere"', false)->assertSee('value="Hallencup Dezember"', false)->assertSee('https://www.turnieragenda.ch/vv')->assertSee('value="'.$a->datum_von->toDateString().'"', false);
+        $this->assertSame(0, WebseiteTurnier::count());
+
+        $this->actingAs($admin)->post(route('admin.webseite.turnier'), ['name' => 'Cup VV', 'datum_von' => '2031-02-14', 'datum_bis' => '2031-02-15', 'halle' => 'Halle VV', 'text' => '<p>Text <script>x</script></p>',
+            'link' => 'www.turnieragenda.ch/vv', 'sichtbar' => 1, 'ausgabe_id' => $a->id, 'zurueck' => '/spielplan'])
+            ->assertRedirect(url('/spielplan').'?gestalten=1&panel=turniere');
+        $t = WebseiteTurnier::firstOrFail();
+        $this->assertSame('https://www.turnieragenda.ch/vv', $t->link);
+        $this->assertStringNotContainsString('script', (string) $t->text);
+        $this->assertSame($a->id, $t->ausgabe_id);
+
+        // Pruefung und fremde Ruecksprungadressen
+        $this->actingAs($admin)->post(route('admin.webseite.turnier', $t), ['name' => 'Cup VV', 'datum_von' => '2031-02-14', 'datum_bis' => '2031-02-10', 'link' => 'javascript:alert(1)', '_panel' => 'turniere'])
+            ->assertSessionHasErrors(['datum_bis', 'link']);
+        $this->actingAs($admin)->post(route('admin.webseite.turnier', $t), ['name' => 'Cup WW', 'datum_von' => '2031-02-14', 'zurueck' => '//boese.example.ch'])
+            ->assertRedirect(url('/').'?gestalten=1&panel=turniere');
+        $this->assertSame('Cup WW', $t->fresh()->name);
+        $this->assertFalse($t->fresh()->sichtbar);
+
+        $this->actingAs($admin)->delete(route('admin.webseite.turnier.loeschen', $t))->assertRedirect();
+        $this->assertSame(0, WebseiteTurnier::count());
+        $this->assertNotNull($a->fresh());
+    }
+
+    public function test_bisher_freigegebene_turniere_werden_einmal_kopiert(): void
+    {
+        $a = $this->turnier(['webseite_text' => 'Kategorien QQ']);
+        $a->verknuepfungen()->create(['titel' => 'Spielplan', 'url' => 'https://www.turnieragenda.ch/kk', 'werkzeug' => 'turnieragenda']);
+        $this->turnier(['titel' => 'Versteckt QQ', 'auf_webseite' => false]);
+        \Illuminate\Support\Facades\Schema::drop('webseite_turniere');
+        (include database_path('migrations/2026_12_09_000100_webseite_turniere.php'))->up();
+
+        $t = WebseiteTurnier::sole();
+        $this->assertSame(['Hallencup Dezember', 'Halle QQ', 'Altnau', 'Schulweg 1', 'Kategorien QQ', 'https://www.turnieragenda.ch/kk', $a->id],
+            [$t->name, $t->halle, $t->ort, $t->adresse, $t->text, $t->link, $t->ausgabe_id]);
+        $this->assertSame($a->webseiteDatum(), $t->webseiteDatum());
+    }
+
+    public function test_styleguide_beschreibt_unabhaengige_webseite(): void
+    {
+        $this->actingAs($this->person('mitglied'))->get(route('styleguide'))->assertOk()
+            ->assertSee('Turniere der Webseite (Wunsch OK, 9.12.2026)')->assertSee('alles im Gestalter, ohne Wechsel ins OK-Tool')->assertSee('unabhängig von der Dateiablage');
     }
 
     public function test_admin_pflegt_texte_sponsoren_downloads(): void
@@ -74,7 +138,10 @@ class WebseiteTest extends OkTestCase
         Storage::fake('local');
         $admin = $this->person('admin');
         $this->actingAs($this->person('mitglied'))->get(route('admin.webseite'))->assertForbidden();
-        $this->actingAs($admin)->get(route('admin.webseite'))->assertOk()->assertSee('Webseite ansehen');
+        // Admin > Webseite fuehrt direkt in den Gestalter
+        $this->actingAs($admin)->get(route('admin.webseite'))->assertRedirect(route('webseite.start').'?gestalten=1&panel=menu');
+        $this->actingAs($admin)->get(route('webseite.start').'?gestalten=1&panel=menu')->assertOk()->assertSee('data-webseite-menue', false)
+            ->assertSee('Kopf und Fuss')->assertSee('Sponsoren')->assertSee('Turniere');
 
         // Texte stehen in Bausteinen
         $titel = WebseiteBlock::where('seite', 'start')->where('typ', 'titel')->firstOrFail();
@@ -84,33 +151,33 @@ class WebseiteTest extends OkTestCase
         $this->get(route('webseite.start'))->assertSee('Willkommen QQ');
         $this->get(route('webseite.kontakt'))->assertSee('mailto:ok@example.ch', false)->assertSee('Grill ab 9 Uhr');
 
-        // Turnier verstecken
-        $a = $this->turnier();
-        $this->actingAs($admin)->post(route('admin.webseite.turnier', $a), ['auf_webseite' => 0, 'webseite_text' => 'Text QQ']);
-        $this->assertFalse($a->fresh()->auf_webseite);
-        $this->assertSame('Text QQ', $a->fresh()->webseite_text);
-
         // Sponsor mit Logo; SVG wird abgelehnt
         $this->actingAs($admin)->post(route('admin.webseite.sponsor'), ['name' => 'Bank QQ', 'hauptsponsor' => 1, 'logo' => UploadedFile::fake()->createWithContent('x.svg', '<svg onload="alert(1)"/>')])->assertSessionHasErrors('logo');
-        $this->actingAs($admin)->post(route('admin.webseite.sponsor'), ['name' => 'Bank QQ', 'url' => 'https://bank.example.ch', 'hauptsponsor' => 1, 'logo' => UploadedFile::fake()->image('logo.png')])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.webseite.sponsor'), ['name' => 'Bank QQ', 'url' => 'https://bank.example.ch', 'hauptsponsor' => 1, 'logo' => UploadedFile::fake()->image('logo.png'), 'zurueck' => '/sponsoren'])
+            ->assertSessionHasNoErrors()->assertRedirect(url('/sponsoren').'?gestalten=1&panel=sponsoren');
         $sponsor = Sponsor::where('name', 'Bank QQ')->firstOrFail();
         $this->get(route('webseite.sponsoren'))->assertSee('Bank QQ')->assertSee('Hauptsponsor')->assertSee(route('webseite.logo', $sponsor));
         $this->get(route('webseite.logo', $sponsor))->assertOk()->assertHeader('Content-Type', 'image/png');
         // Hauptsponsor steht auch in der Fusszeile
         $this->get(route('webseite.start'))->assertSee(route('webseite.logo', $sponsor));
+        $this->actingAs($admin)->get(route('webseite.sponsoren').'?gestalten=1&panel=sponsoren')->assertSee('data-webseite-sponsoren', false)->assertSee('Bank QQ');
         $this->actingAs($admin)->delete(route('admin.webseite.sponsor.loeschen', $sponsor));
         $this->assertNull(Sponsor::find($sponsor->id));
 
-        // Downloads nur nach Freigabe
-        Storage::disk('local')->put('dokumente/reglement.pdf', '%PDF-1.4 qq');
-        $d = Dokument::create(['titel' => 'Reglement QQ', 'typ' => 'datei', 'pfad' => 'dokumente/reglement.pdf', 'mime' => 'application/pdf', 'user_id' => $admin->id]);
-        $this->get(route('webseite.download', $d))->assertNotFound();
-        $this->get(route('webseite.infos'))->assertDontSee('Reglement QQ');
-        $this->actingAs($admin)->post(route('admin.webseite.download', $d), ['oeffentlich' => 1]);
-        $this->assertTrue($d->fresh()->oeffentlich);
+        // Downloads direkt im Baustein hochladen, nicht in die Dateiablage
+        $block = WebseiteBlock::create(['seite' => 'infos', 'typ' => 'downloads', 'daten' => \App\Support\Bausteine::standard('downloads'), 'sortierung' => 500]);
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $block), ['daten' => ['titel' => 'Downloads'],
+            'neue_dateien' => [UploadedFile::fake()->createWithContent('Reglement QQ.pdf', '%PDF-1.4 qq')]])->assertSessionHasNoErrors();
+        $datei = WebseiteDatei::firstOrFail();
+        $this->assertSame(0, Dokument::count());
+        $this->assertStringStartsWith('webseite/dateien/', $datei->pfad);
+        auth()->logout();
         $this->get(route('webseite.infos'))->assertSee('Reglement QQ');
-        $this->get(route('webseite.download', $d))->assertOk();
-        $this->actingAs($admin)->get(route('dateien.index'))->assertSee('Auf der Webseite');
+        $this->get(route('webseite.download', $datei))->assertOk();
+        // Aus dem Baustein entfernt: Datei ist weg
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $block), ['daten' => ['titel' => 'Downloads', 'dateien' => []]])->assertSessionHasNoErrors();
+        $this->assertNull(WebseiteDatei::find($datei->id));
+        Storage::disk('local')->assertMissing($datei->pfad);
     }
 
     public function test_pflege_nur_fuer_admin(): void
@@ -122,11 +189,12 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($m)->post(route('admin.webseite.block.speichern', $block), ['daten' => ['titel' => 'Hack']])->assertForbidden();
         $this->actingAs($m)->delete(route('admin.webseite.block.loeschen', $block))->assertForbidden();
         $this->actingAs($m)->get(route('admin.webseite.editor', 'start'))->assertForbidden();
+        $this->actingAs($m)->get(route('webseite.start').'?gestalten=1&panel=menu')->assertOk()->assertDontSee('data-webseite-menue', false);
         $this->actingAs($m)->post(route('admin.webseite.kopf'), ['zeile2' => 'Hack'])->assertForbidden();
         $this->assertNotNull($block->fresh());
-        $this->actingAs($m)->post(route('admin.webseite.turnier', $a), ['auf_webseite' => 0])->assertForbidden();
+        $this->actingAs($m)->post(route('admin.webseite.turnier'), ['name' => 'X', 'datum_von' => '2031-01-01'])->assertForbidden();
         $this->actingAs($m)->post(route('admin.webseite.sponsor'), ['name' => 'X'])->assertForbidden();
-        $this->assertTrue($a->fresh()->auf_webseite);
+        $this->assertSame(0, WebseiteTurnier::count());
     }
 
     public function test_datum_mit_drei_tagen(): void
@@ -164,12 +232,9 @@ class WebseiteTest extends OkTestCase
         auth()->logout();
 
         // Einschalten, dann Text, Bild und Download als Bausteine
-        Storage::disk('local')->put('dokumente/plan.pdf', '%PDF-1.4 qq');
-        $d = Dokument::create(['titel' => 'Spielplan intern', 'typ' => 'datei', 'pfad' => 'dokumente/plan.pdf', 'mime' => 'application/pdf', 'user_id' => $admin->id]);
-        $this->get(route('webseite.download', $d))->assertNotFound();
         $this->actingAs($admin)->post(route('admin.webseite.seite.speichern', $seite), [
             'titel' => 'Internes Hallenturnier', 'slug' => 'internes-hallenturnier', 'sichtbar' => 1, 'sortierung' => 25,
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasNoErrors()->assertRedirect(url('/internes-hallenturnier').'?gestalten=1&panel=seite');
         $seite->refresh();
         $this->assertTrue($seite->sichtbar);
         $k = 'seite-'.$seite->id;
@@ -179,7 +244,9 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($admin)->post(route('admin.webseite.block.speichern', WebseiteBlock::where('seite', $k)->where('typ', 'text')->first()), ['daten' => ['text' => "## Wann\nSamstag"]])->assertSessionHasNoErrors();
         $bild = WebseiteBlock::where('seite', $k)->where('typ', 'bild')->first();
         $this->actingAs($admin)->post(route('admin.webseite.block.speichern', $bild), ['daten' => ['breite' => 'breit'], 'bild' => UploadedFile::fake()->image('foto.jpg', 3000, 1500)])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', WebseiteBlock::where('seite', $k)->where('typ', 'downloads')->first()), ['daten' => ['titel' => 'Downloads', 'quelle' => 'auswahl', 'dokumente' => [$d->id]]])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.webseite.block.speichern', WebseiteBlock::where('seite', $k)->where('typ', 'downloads')->first()), ['daten' => ['titel' => 'Downloads'],
+            'neue_dateien' => [UploadedFile::fake()->createWithContent('Spielplan intern.pdf', '%PDF-1.4 qq')]])->assertSessionHasNoErrors();
+        $d = WebseiteDatei::firstOrFail();
         $pfad = $bild->fresh()->wert('bild');
         $this->assertStringEndsWith('.jpg', $pfad);
         // Bild wurde auf hoechstens 2000 px verkleinert
@@ -197,13 +264,14 @@ class WebseiteTest extends OkTestCase
         $this->actingAs($admin)->post(route('admin.webseite.seite.speichern'), ['titel' => 'Admin'])->assertSessionHasErrors('slug');
         $this->actingAs($this->person('mitglied'))->post(route('admin.webseite.seite.speichern', $seite), ['titel' => 'X'])->assertForbidden();
 
-        // Loeschen: Bausteine und Bilder gehen mit, die Datei in der Dateiablage bleibt
+        // Loeschen: Bausteine, Bilder und Downloads der Seite gehen mit
         $this->actingAs($admin)->delete(route('admin.webseite.seite.loeschen', $seite));
         $this->assertNull(WebseiteSeite::find($seite->id));
         $this->assertSame(0, WebseiteBlock::where('seite', $k)->count());
         Storage::disk('local')->assertMissing($pfad);
-        $this->assertNotNull(Dokument::find($d->id));
-        $this->get(route('webseite.download', $d))->assertNotFound();
+        $this->assertNull(WebseiteDatei::find($d->id));
+        auth()->logout();
+        $this->get(route('webseite.download', $d->id))->assertNotFound();
     }
 
     public function test_reiter_ankuendigung_titelbild(): void

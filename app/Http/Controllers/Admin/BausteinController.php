@@ -15,19 +15,13 @@ class BausteinController extends Controller
 {
     protected function editorUrl(string $seite): string
     {
-        return preg_match('/^seite-(\d+)$/', $seite, $m)
-            ? route('admin.webseite.seite.bearbeiten', $m[1])
-            : route('admin.webseite.editor', $seite);
+        return Webseite::seitenUrl($seite).'?gestalten=1';
     }
 
     protected function zurueck(WebseiteBlock $b, string $meldung, bool $offen = false)
     {
-        // Aus dem Gestalten-Modus zurueck auf die Seite selbst, sonst in die Liste
-        if (request()->boolean('gestalten')) {
-            return redirect(Webseite::seitenUrl($b->seite).'?gestalten=1'.($offen ? '&offen='.$b->id : '').'#baustein-'.$b->id)->with('erfolg', $meldung);
-        }
-
-        return redirect($this->editorUrl($b->seite).($offen ? '?offen='.$b->id : '').'#block-'.$b->id)->with('erfolg', $meldung);
+        // Bearbeitet wird nur noch im Gestalter: zurueck auf die Seite selbst
+        return redirect(Webseite::seitenUrl($b->seite).'?gestalten=1'.($offen ? '&offen='.$b->id : '').'#baustein-'.$b->id)->with('erfolg', $meldung);
     }
 
     public function neu(Request $request)
@@ -178,10 +172,6 @@ class BausteinController extends Controller
     public function loeschen(WebseiteBlock $block)
     {
         $block->delete();
-        if (request()->boolean('gestalten')) {
-            return redirect(Webseite::seitenUrl($block->seite).'?gestalten=1')->with('erfolg', 'Baustein «'.Bausteine::name($block->typ).'» gelöscht.');
-        }
-
-        return redirect($this->editorUrl($block->seite).'#bausteine')->with('erfolg', 'Baustein «'.Bausteine::name($block->typ).'» gelöscht.');
+        return redirect($this->editorUrl($block->seite))->with('erfolg', 'Baustein «'.Bausteine::name($block->typ).'» gelöscht.');
     }
 }

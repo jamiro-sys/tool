@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Dokument;
 use App\Models\Sponsor;
 use App\Models\WebseiteBlock;
+use App\Models\WebseiteDatei;
 use App\Models\WebseiteSeite;
-use App\Support\Bausteine;
 use App\Support\WebseiteBild;
 use App\Support\Webseite;
 use Illuminate\Support\Facades\Storage;
@@ -84,7 +83,6 @@ class WebseiteController extends Controller
             // In der Handy-Vorschau (?vorschau=1) wie fuer Besucher, ohne Knopf zum Gestalten
             'admin' => $admin && ! request()->boolean('vorschau'),
             'gestalten' => $gestalten,
-            'dateien' => $gestalten ? Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderBy('titel')->get() : collect(),
         ]);
     }
 
@@ -100,27 +98,35 @@ class WebseiteController extends Controller
         ]);
     }
 
-    public function download(Dokument $dokument)
+    public function download(WebseiteDatei $datei)
     {
-        // Freigegeben unter Downloads oder an einer sichtbaren eigenen Seite
-        $anSeite = $dokument->typ === 'datei' && ! $dokument->oeffentlich && Bausteine::dateiFreigegeben($dokument);
-        abort_unless($dokument->oeffentlich || $anSeite, 404);
-        abort_unless($dokument->typ === 'datei' && $dokument->pfad && Storage::disk('local')->exists($dokument->pfad), 404);
+        // Nur Dateien in einem sichtbaren Downloads-Baustein einer sichtbaren Seite; Admins sehen alle
+        abort_unless($datei->istOeffentlich() || auth()->user()?->can('admin'), 404);
+        abort_unless(Storage::disk('local')->exists($datei->pfad), 404);
         // Eigener Name aus einem Downloads-Baustein, wenn er dort wirklich so heisst
-        $titel = $dokument->titel;
+        $titel = $datei->titel;
         $wunsch = trim((string) request('name'));
-        if ($wunsch !== '' && \App\Models\WebseiteBlock::where('typ', 'downloads')->where('sichtbar', true)->get()
-            ->contains(fn ($b) => trim((string) (((array) $b->wert('namen', []))[(string) $dokument->id] ?? '')) === $wunsch)) {
+        if ($wunsch !== '' && WebseiteBlock::where('typ', 'downloads')->where('sichtbar', true)->get()
+            ->contains(fn ($b) => trim((string) (((array) $b->wert('namen', []))[(string) $datei->id] ?? '')) === $wunsch)) {
             $titel = $wunsch;
         }
-        $endung = pathinfo((string) ($dokument->original_name ?: $dokument->pfad), PATHINFO_EXTENSION) ?: pathinfo($dokument->pfad, PATHINFO_EXTENSION);
+        $endung = strtolower(pathinfo((string) ($datei->original_name ?: $datei->pfad), PATHINFO_EXTENSION) ?: pathinfo($datei->pfad, PATHINFO_EXTENSION));
         $name = (\Illuminate\Support\Str::slug(strtr($titel, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue'])) ?: 'datei').'.'.$endung;
         $kopf = ['X-Content-Type-Options' => 'nosniff'];
 
         // PDF und Bilder im Browser zeigen (kein SVG), sonst herunterladen
-        return in_array($dokument->mime, ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], true)
-            ? Storage::disk('local')->response($dokument->pfad, $name, ['Content-Type' => $dokument->mime] + $kopf)
-            : Storage::disk('local')->download($dokument->pfad, $name, $kopf);
+        return in_array($datei->mime, ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'], true)
+            ? Storage::disk('local')->response($datei->pfad, $name, ['Content-Type' => $datei->mime] + $kopf)
+            : Storage::disk('local')->download($datei->pfad, $name, $kopf);
+    }
+
+    /** Alte Links aus der Zeit, als Downloads aus der Dateiablage kamen. */
+    public function alterDownload(int $dokument)
+    {
+        $datei = WebseiteDatei::where('dokument_id', $dokument)->first();
+        abort_unless($datei, 404);
+
+        return redirect()->route('webseite.download', $datei, 301);
     }
 
     public function logo(Sponsor $sponsor)

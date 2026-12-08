@@ -6,12 +6,14 @@
 @php
     $seiten = \App\Support\Webseite::seiten();
     $offen = (int) (request('offen') ?: old('_block'));
-    $einstellungen = str_starts_with($schluessel, 'seite-') ? route('admin.webseite.seite.bearbeiten', substr($schluessel, 6)) : route('admin.webseite.editor', $schluessel);
+    // Offenes Einstellungsfeld (Kopf und Fuss, Turniere, ...), z. B. nach dem Speichern oder bei einem Fehler
+    $panel = (string) (old('_panel') ?: request('panel'));
+    $panel = in_array($panel, ['menu', 'seite', 'seiten', 'kopf', 'ankuendigung', 'turniere', 'sponsoren'], true) && ! $offen ? $panel : null;
 @endphp
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.store('gestalten', {
-            offen: @js($offen ?: null), auswahl: false, nach: null, handy: false, ungespeichert: false,
+            offen: @js($offen ?: null), panel: @js($panel), auswahl: false, nach: null, handy: false, ungespeichert: false,
             // Ungespeicherte Aenderungen nie still verwerfen: nachfragen, dann Seite neu laden (setzt das Formular zurueck)
             verwerfen(ziel = null) {
                 if (!this.ungespeichert) return true;
@@ -20,9 +22,12 @@
                 location.href = location.pathname + '?gestalten=1' + (ziel ? '&offen=' + ziel + '#baustein-' + ziel : '');
                 return false;
             },
-            oeffnen(id) { if (id !== this.offen && !this.verwerfen(id)) return; this.auswahl = false; this.offen = id; document.documentElement.classList.add('gestalten-offen'); },
-            schliessen() { if (!this.verwerfen()) return; this.offen = null; this.auswahl = false; document.documentElement.classList.remove('gestalten-offen'); },
-            auswaehlen(nach) { if (!this.verwerfen()) return; this.offen = null; this.nach = nach; this.auswahl = true; document.documentElement.classList.add('gestalten-offen'); },
+            oeffnen(id) { if (id !== this.offen && !this.verwerfen(id)) return; this.auswahl = false; this.panel = null; this.offen = id; document.documentElement.classList.add('gestalten-offen'); },
+            schliessen() { if (!this.verwerfen()) return; this.offen = null; this.panel = null; this.auswahl = false; document.documentElement.classList.remove('gestalten-offen'); },
+            auswaehlen(nach) { if (!this.verwerfen()) return; this.offen = null; this.panel = null; this.nach = nach; this.auswahl = true; document.documentElement.classList.add('gestalten-offen'); },
+            init() { if (this.offen || this.panel) document.documentElement.classList.add('gestalten-offen'); },
+            // Einstellungen der ganzen Webseite (Menue, Kopf und Fuss, Turniere, Sponsoren, ...)
+            zeige(p) { if (!this.verwerfen()) return; this.offen = null; this.auswahl = false; this.panel = p; document.documentElement.classList.add('gestalten-offen'); },
         });
     });
     // Seite verlassen (Seitenwahl, Ansehen, Fertig, Neu laden) mit ungespeicherten Aenderungen: Browser fragt nach
@@ -71,10 +76,10 @@
         </select>
         <button type="button" class="hidden min-h-[40px] items-center gap-1 border border-white/30 px-3 sm:flex text-xs font-bold uppercase tracking-label hover:bg-white/10" x-on:click="$store.gestalten.handy = true" data-handy-ansicht>
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20"/><path d="M11 18h2"/></svg> Handy</button>
-        <a href="{{ $einstellungen }}" class="flex min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white"><x-icon name="einstellungen" class="h-4 w-4" /> <span class="hidden sm:inline">Seite und Liste</span></a>
-        <a href="{{ route('admin.webseite') }}#kopf" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white md:flex" data-kopf-fuss><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M3 16h18"/></svg> Kopf und Fuss</a>
-        <a href="{{ url()->current() }}" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white sm:flex"><x-icon name="auge" class="h-4 w-4" /> Ansehen</a>
-        <a href="{{ route('admin.webseite') }}" class="ml-auto flex min-h-[40px] items-center bg-rot px-4 text-xs font-bold uppercase tracking-label hover:bg-rot-dunkel">Fertig</a>
+        <button type="button" class="flex min-h-[40px] items-center gap-1 border border-white/30 px-3 text-xs font-bold uppercase tracking-label hover:bg-white/10" x-on:click="$store.gestalten.zeige('menu')" data-webseite-einstellungen><x-icon name="einstellungen" class="h-4 w-4" /> <span class="hidden sm:inline">Webseite</span><span class="sr-only sm:hidden">Webseite einstellen</span></button>
+        <button type="button" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white md:flex" x-on:click="$store.gestalten.zeige('seite')" data-diese-seite>Diese Seite</button>
+        <a href="{{ route('start') }}" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white lg:flex" data-ok-tool>OK-Tool</a>
+        <a href="{{ url()->current() }}" class="ml-auto flex min-h-[40px] items-center bg-rot px-4 text-xs font-bold uppercase tracking-label hover:bg-rot-dunkel" data-fertig>Fertig</a>
     </div>
 </div>
 
@@ -89,7 +94,7 @@
 
 {{-- Bearbeitungsfeld rechts, je Baustein --}}
 <div x-data data-gestalten-ui>
-    <div x-show="$store.gestalten.offen || $store.gestalten.auswahl" x-cloak class="fixed inset-0 z-40 bg-nacht/30 lg:hidden" x-on:click="$store.gestalten.schliessen()"></div>
+    <div x-show="$store.gestalten.offen || $store.gestalten.auswahl || $store.gestalten.panel" x-cloak class="fixed inset-0 z-40 bg-nacht/30 lg:hidden" x-on:click="$store.gestalten.schliessen()"></div>
     @foreach ($bloecke as $b)
         @php $alt = (int) old('_block') === $b->id; @endphp
         <aside x-show="$store.gestalten.offen === {{ $b->id }}" x-cloak x-transition.opacity class="gestalten-panel" role="dialog" aria-label="{{ \App\Support\Bausteine::name($b->typ) }} bearbeiten" x-on:keydown.escape.window="$store.gestalten.offen === {{ $b->id }} && $store.gestalten.schliessen()">
@@ -103,7 +108,7 @@
                     <div class="mb-4 border-l-4 border-rot bg-rot-hell px-3 py-2 text-xs" data-fehler><p class="font-bold">Nicht gespeichert, bitte prüfen:</p>
                         <ul class="mt-1 list-disc pl-4">@foreach (collect($errors->all())->unique() as $fehler)<li>{{ $fehler }}</li>@endforeach</ul></div>
                 @endif
-                <div class="grid gap-4">@include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt, 'dateien' => $dateien])</div>
+                <div class="grid gap-4">@include('admin.bausteine._formular', ['b' => $b, 'alt' => $alt])</div>
                 <div class="mt-4 border-t border-nacht/10 pt-4">@include('admin.bausteine._gestaltung', ['b' => $b, 'alt' => $alt, 'id' => 'g'.$b->id])</div>
                 <div class="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t border-nacht/10 bg-white px-4 py-3">
                     <button class="knopf-rot flex-1">Speichern</button>
@@ -135,6 +140,8 @@
             @endforeach
         </form>
     </aside>
+
+    @include('webseite._gestalten_einstellungen')
 
     {{-- Handy-Ansicht: dieselbe Seite in Handybreite --}}
     <div x-show="$store.gestalten.handy" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-nacht/80 p-4" x-on:click.self="$store.gestalten.handy = false" x-on:keydown.escape.window="$store.gestalten.handy = false" role="dialog" aria-label="Handy-Ansicht">

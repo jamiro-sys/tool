@@ -48,11 +48,10 @@
                     <h2 class="titel text-xl">{{ $anzeige === 'resultate' && $titel !== '' ? $titel : \App\Support\Bausteine::text($b, 'resultate_titel') }}</h2>
                     <ul class="karte-hell mt-4 divide-y divide-nacht/10 border border-nacht/10 bg-white">
                         @foreach ($vergangene as $a)
-                            @php $link = $a->spielplanLink(); @endphp
-                            <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                                <span><span class="block text-sm font-bold">{{ $a->turnier?->name ?? 'Turnier' }}</span><span class="text-sm text-beton">{{ $a->webseiteDatum() }}</span></span>
-                                @if ($link)
-                                    <a href="{{ $link->url }}" target="_blank" rel="noopener" class="knopf-rahmen">{{ \App\Support\Bausteine::text($b, 'resultate_knopf') }}</a>
+                                                        <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                                <span><span class="block text-sm font-bold">{{ $a->name }}</span><span class="text-sm text-beton">{{ $a->webseiteDatum() }}</span></span>
+                                @if ($a->link)
+                                    <a href="{{ $a->link }}" target="_blank" rel="noopener" class="knopf-rahmen">{{ \App\Support\Bausteine::text($b, 'resultate_knopf') }}</a>
                                 @endif
                             </li>
                         @endforeach
