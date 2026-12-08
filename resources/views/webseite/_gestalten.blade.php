@@ -42,8 +42,20 @@
 <div class="mx-auto max-w-6xl px-[6%] pb-28 pt-6 md:px-[4%]" x-data data-gestalten-ui>
     <button type="button" class="flex w-full items-center justify-center gap-2 border-2 border-dashed border-rot/50 bg-white px-4 py-6 text-sm font-bold uppercase tracking-label text-rot hover:border-rot hover:bg-rot/5" x-on:click="$store.gestalten.auswaehlen(null)" data-baustein-hinzufuegen>
         <x-icon name="plus" class="h-5 w-5" /> Baustein hinzufügen</button>
+    @php $fehlt = array_diff(\App\Support\Bausteine::GRUNDGERUEST, $bloecke->pluck('typ')->all()); @endphp
+    @if ($fehlt && ($schluessel === 'start' || $bloecke->isEmpty()))
+        {{-- Grundgeruest wie fcmuensterlingen.ch in einem Schritt, auch auf Seiten mit Inhalt (kommt zuoberst) --}}
+        <form method="POST" action="{{ route('admin.webseite.block.grundgeruest') }}" class="mt-4 border border-nacht/10 bg-kreide p-5 sm:flex sm:items-center sm:justify-between sm:gap-6" data-grundgeruest>@csrf
+            <input type="hidden" name="seite" value="{{ $schluessel }}">
+            <div>
+                <p class="font-titel text-base font-bold uppercase text-rot">Grundgerüst wie fcmuensterlingen.ch</p>
+                <p class="mt-1 text-sm text-schiefer">Setzt ein: {{ collect($fehlt)->map(fn ($t) => \App\Support\Bausteine::name($t))->implode(', ') }}. Alles bleibt leer, bis du es ausfüllst, und lässt sich frei ändern, verschieben oder löschen. @if ($bloecke->isNotEmpty())Banner und Kacheln kommen zuoberst, deine bisherigen Bausteine bleiben.@endif</p>
+            </div>
+            <button class="knopf-rot mt-4 w-full shrink-0 sm:mt-0 sm:w-auto">Grundgerüst einsetzen</button>
+        </form>
+    @endif
     @if ($bloecke->isEmpty())
-        <p class="mt-3 text-center text-sm text-beton">Diese Seite ist noch leer. Wähle oben einen Baustein, z. B. einen Seitentitel und einen Text.</p>
+        <p class="mt-3 text-center text-sm text-beton">Oder wähle oben einzelne Bausteine, z. B. einen Seitentitel und einen Text.</p>
     @endif
 </div>
 
@@ -60,6 +72,7 @@
         <button type="button" class="hidden min-h-[40px] items-center gap-1 border border-white/30 px-3 sm:flex text-xs font-bold uppercase tracking-label hover:bg-white/10" x-on:click="$store.gestalten.handy = true" data-handy-ansicht>
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20"/><path d="M11 18h2"/></svg> Handy</button>
         <a href="{{ $einstellungen }}" class="flex min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white"><x-icon name="einstellungen" class="h-4 w-4" /> <span class="hidden sm:inline">Seite und Liste</span></a>
+        <a href="{{ route('admin.webseite') }}#kopf" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white md:flex" data-kopf-fuss><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M3 16h18"/></svg> Kopf und Fuss</a>
         <a href="{{ url()->current() }}" class="hidden min-h-[40px] items-center gap-1 px-3 text-xs font-bold uppercase tracking-label text-white/80 hover:text-white sm:flex"><x-icon name="auge" class="h-4 w-4" /> Ansehen</a>
         <a href="{{ route('admin.webseite') }}" class="ml-auto flex min-h-[40px] items-center bg-rot px-4 text-xs font-bold uppercase tracking-label hover:bg-rot-dunkel">Fertig</a>
     </div>
@@ -110,11 +123,15 @@
         <form method="POST" action="{{ route('admin.webseite.block.neu') }}" class="grid gap-px bg-nacht/10" data-auswahl>@csrf
             <input type="hidden" name="seite" value="{{ $schluessel }}"><input type="hidden" name="gestalten" value="1">
             <input type="hidden" name="nach" :value="$store.gestalten.nach ?? ''">
-            @foreach (\App\Support\Bausteine::TYPEN as $typ => [$typName, $beschreibung, $symbol])
-                <button name="typ" value="{{ $typ }}" class="flex items-start gap-3 bg-white px-4 py-3 text-left hover:bg-kreide">
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center bg-nacht text-white">@include('admin.bausteine._symbol', ['name' => $symbol])</span>
-                    <span><span class="block text-sm font-bold">{{ $typName }}</span><span class="block text-xs text-beton">{{ $beschreibung }}</span></span>
-                </button>
+            @foreach (\App\Support\Bausteine::GRUPPEN as $gruppe => $typen)
+                <p class="bg-kreide px-4 pb-1.5 pt-3 font-titel text-[11px] font-bold uppercase tracking-label {{ $loop->first ? 'text-rot' : 'text-schiefer' }}" data-auswahl-gruppe>{{ $gruppe }}</p>
+                @foreach ($typen as $typ)
+                    @php [$typName, $beschreibung, $symbol] = \App\Support\Bausteine::TYPEN[$typ]; @endphp
+                    <button name="typ" value="{{ $typ }}" class="flex items-start gap-3 bg-white px-4 py-3 text-left hover:bg-kreide">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center {{ $loop->parent->first ? 'bg-rot' : 'bg-nacht' }} text-white">@include('admin.bausteine._symbol', ['name' => $symbol])</span>
+                        <span><span class="block text-sm font-bold">{{ $typName }}</span><span class="block text-xs text-beton">{{ $beschreibung }}</span></span>
+                    </button>
+                @endforeach
             @endforeach
         </form>
     </aside>

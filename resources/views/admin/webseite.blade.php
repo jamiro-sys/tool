@@ -63,11 +63,22 @@
         <section id="kopf" class="karte scroll-mt-28">
             <div class="karte-kopf"><h2 class="titel text-sm">Kopf- und Fusszeile</h2></div>
             <form method="POST" action="{{ route('admin.webseite.kopf') }}" class="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">@csrf
-                @foreach (['zeile1' => ['Kopfzeile oben (klein)', 30], 'zeile2' => ['Kopfzeile Titel (gross)', 30], 'zeile3' => ['Kopfzeile unten (am PC)', 40]] as $k => [$label, $max])
+                <fieldset class="sm:col-span-2 lg:col-span-3" data-kopf-stil><legend class="feld-label">Aussehen des Kopfs</legend>
+                    <div class="mt-1 grid gap-2 sm:grid-cols-2">
+                        @foreach (\App\Support\Webseite::KOPF_STILE as $k => $sName)
+                            <label class="flex cursor-pointer items-start gap-3 border border-nacht/15 bg-white p-3 has-[:checked]:border-rot has-[:checked]:bg-rot-hell">
+                                <input type="radio" name="stil" value="{{ $k }}" class="mt-1 accent-rot" @checked(old('stil', $kopf['stil']) === $k)>
+                                <span class="text-sm">{{ $sName }}</span></label>
+                        @endforeach
+                    </div>
+                </fieldset>
+                @foreach (['zeile1' => ['Kopfzeile oben (klein)', 30], 'zeile2' => ['Kopfzeile Titel (gross)', 30], 'zeile3' => ['Kopfzeile unten (nur bei «Anstoss»)', 40]] as $k => [$label, $max])
                     <div><label class="feld-label" for="kopf_{{ $k }}">{{ $label }}</label><input id="kopf_{{ $k }}" name="{{ $k }}" class="feld" maxlength="{{ $max }}" value="{{ old($k, $kopf[$k] !== \App\Support\Webseite::KOPF_STANDARD[$k] ? $kopf[$k] : '') }}" placeholder="{{ \App\Support\Webseite::KOPF_STANDARD[$k] }}">@error($k)<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 @endforeach
                 <div class="sm:col-span-2 lg:col-span-3"><label class="feld-label" for="kopf_fuss">Text in der Fusszeile</label><input id="kopf_fuss" name="fuss" class="feld" maxlength="150" value="{{ old('fuss', $kopf['fuss'] !== \App\Support\Webseite::KOPF_STANDARD['fuss'] ? $kopf['fuss'] : '') }}" placeholder="{{ \App\Support\Webseite::KOPF_STANDARD['fuss'] }}"></div>
-                <p class="text-xs text-beton sm:col-span-2 lg:col-span-3">Leer = Standard. Das Vereinslogo in der Kopfzeile und das Favicon bleiben immer gleich.</p>
+                <div class="sm:col-span-2"><label class="feld-label" for="kopf_kontakt">Kontakt in der Fusszeile</label><textarea id="kopf_kontakt" name="kontakt" rows="3" class="feld" maxlength="300" placeholder="z. B. Verein, Postfach, PLZ und Ort">{{ old('kontakt', $kopf['kontakt']) }}</textarea>@error('kontakt')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
+                <div><label class="feld-label" for="kopf_email">E-Mail in der Fusszeile</label><input id="kopf_email" name="email" type="email" class="feld" maxlength="150" value="{{ old('email', $kopf['email']) }}">@error('email')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
+                <p class="text-xs text-beton sm:col-span-2 lg:col-span-3">Leer = Standard. Kontakt und E-Mail erscheinen nur, wenn du sie einträgst. Das Vereinslogo in der Kopfzeile und das Favicon bleiben immer gleich.</p>
                 @foreach (\App\Support\Webseite::SOCIAL as $k => [$sName, $hosts])
                     <div><label class="feld-label" for="social_{{ $k }}">{{ $sName }}</label><input id="social_{{ $k }}" name="social[{{ $k }}]" type="url" class="feld" maxlength="300" value="{{ old('social.'.$k, $social[$k] ?? '') }}" placeholder="https://{{ $hosts[0] ?? 'www.fcmuensterlingen.ch' }}/...">@error('social.'.$k)<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 @endforeach
@@ -80,7 +91,7 @@
         <section id="ankuendigung" class="karte scroll-mt-28">
             <div class="karte-kopf"><h2 class="titel text-sm">Ankündigung</h2>@if ($ankuendigung['aktiv'])<span class="marke-erledigt">Sichtbar</span>@else<span class="marke-rahmen">Aus</span>@endif</div>
             <form method="POST" action="{{ route('admin.webseite.ankuendigung') }}" class="grid gap-4 p-4 lg:grid-cols-3">@csrf
-                <p class="text-xs text-beton lg:col-span-3">Gelbes Band oben auf allen Seiten, z. B. «Anmeldung offen bis 31. Oktober».</p>
+                <p class="text-xs text-beton lg:col-span-3">Rosé Band oben auf allen Seiten, z. B. «Anmeldung offen bis 31. Oktober».</p>
                 <div class="lg:col-span-3"><label class="feld-label" for="band_text">Text</label><input id="band_text" name="text" class="feld" maxlength="200" value="{{ old('text', $ankuendigung['text']) }}">@error('text')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div class="lg:col-span-2"><label class="feld-label" for="band_link">Link (freiwillig)</label><input id="band_link" name="link" class="feld" data-link maxlength="300" value="{{ old('link', $ankuendigung['link']) }}" placeholder="https:// oder /internes-hallenturnier">@error('link')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror</div>
                 <div><label class="feld-label" for="band_linktext">Linktext</label><input id="band_linktext" name="linktext" class="feld" maxlength="40" value="{{ old('linktext', $ankuendigung['linktext']) }}" placeholder="Mehr erfahren"></div>
@@ -130,7 +141,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 @if ($s->logo_pfad)<img src="{{ route('webseite.logo', $s) }}" alt="" class="h-10 w-16 object-contain">@else<span class="flex h-10 w-16 items-center justify-center bg-kreide text-[10px] text-beton">kein Logo</span>@endif
-                                <span><span class="block text-sm font-bold">{{ $s->name }}</span>@if ($s->hauptsponsor)<span class="label text-rot">Hauptsponsor</span>@endif</span>
+                                <span><span class="block text-sm font-bold">{{ $s->name }}</span>@if ($s->hauptsponsor)<span class="label text-rot">Hauptsponsor</span>@elseif ($s->gruppe)<span class="label">{{ $s->gruppe }}</span>@endif</span>
                             </div>
                             <button type="button" class="knopf-leise knopf-klein" x-on:click="auf = !auf"><x-icon name="stift" class="h-4 w-4" /> Bearbeiten</button>
                         </div>
@@ -142,6 +153,7 @@
                         </div>
                     </li>
                 @endforeach
+                <datalist id="sponsor-gruppen">@foreach ($sponsoren->pluck('gruppe')->filter()->unique() as $g)<option value="{{ $g }}"></option>@endforeach</datalist>
                 <li class="px-4 py-3" x-data="{ auf: {{ $sponsoren->isEmpty() || (old('_sponsor') === 'neu' && $errors->any()) ? 'true' : 'false' }} }">
                     <button type="button" class="label flex items-center gap-2 text-rot" x-on:click="auf = !auf"><x-icon name="plus" class="h-4 w-4" /> Neuer Sponsor</button>
                     <div x-show="auf" x-collapse class="mt-3">@include('admin._sponsor', ['s' => null])</div>

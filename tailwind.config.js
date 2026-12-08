@@ -9,15 +9,30 @@ export default {
     theme: {
         extend: {
             colors: {
-                // FCM-Styleguide: nur diese fuenf Farben (plus Weiss)
+                // FCM-Styleguide (abgestimmt auf fcmuensterlingen.ch): nur diese fuenf Farben plus Weiss.
+                // Die Namen der Klassen bleiben aus Kompatibilitaet (gespeicherte Bausteine), die Werte sind neu:
+                // nacht = Anthrazit, kreide = Hellgrau, gelb = Rosé, beton = Schiefergrau.
                 rot: { DEFAULT: '#B8161C', dunkel: '#9A1218', hell: '#F3DCDD' },
-                kreide: '#F6F5F0',
-                nacht: { DEFAULT: '#14213D', hell: '#2A3958' },
-                gelb: '#F5D000',
-                beton: { DEFAULT: '#5B6472', hell: '#E4E3DD' },
+                kreide: '#F2F3F5',
+                nacht: { DEFAULT: '#141617', hell: '#2E3133' },
+                gelb: '#DAB5BB',
+                beton: { DEFAULT: '#4A4E57', hell: '#E2E4E8' },
+                anthrazit: { DEFAULT: '#141617', hell: '#2E3133' },
+                hellgrau: '#F2F3F5',
+                rose: '#DAB5BB',
+                schiefer: '#4A4E57',
             },
             fontFamily: {
-                sans: ['"Plus Jakarta Sans"', 'Arial', 'sans-serif'],
+                // Fliesstext Barlow Condensed, Titel und Labels Rubik Bold
+                sans: ['"Barlow Condensed"', 'Arial', 'sans-serif'],
+                titel: ['Rubik', 'Arial', 'sans-serif'],
+            },
+            // Barlow Condensed ist schmal: Fliesstext eine Stufe groesser als gewohnt
+            fontSize: {
+                xs: ['0.84rem', { lineHeight: '1.15rem' }],
+                sm: ['0.96rem', { lineHeight: '1.35rem' }],
+                base: ['1.1rem', { lineHeight: '1.6rem' }],
+                lg: ['1.22rem', { lineHeight: '1.75rem' }],
             },
             letterSpacing: {
                 label: '0.08em',

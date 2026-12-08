@@ -1,5 +1,6 @@
 {{-- Jede Seite der Webseite besteht aus Bausteinen. Bausteine ohne Inhalt erscheinen nicht. --}}
-<x-webseite :titel="$schluessel === 'start' ? null : $name" :seo-titel="$meta['seo_titel']" :beschreibung="$meta['seo_beschreibung']">
+@php $mitSponsoren = $bloecke->contains(fn ($b) => $b->typ === 'sponsoren' && $b->sichtbar) && \App\Support\Bausteine::sponsoren()->isNotEmpty(); @endphp
+<x-webseite :titel="$schluessel === 'start' ? null : $name" :seo-titel="$meta['seo_titel']" :beschreibung="$meta['seo_beschreibung']" :ohne-sponsorband="$mitSponsoren">
     @if ($versteckt)
         <div class="border-b-2 border-gelb bg-white px-[6%] py-2 text-center text-xs font-bold uppercase tracking-label">Vorschau: Diese Seite ist versteckt und nur für Admins sichtbar.</div>
     @endif

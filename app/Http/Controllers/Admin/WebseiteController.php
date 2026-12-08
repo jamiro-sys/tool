@@ -181,7 +181,8 @@ class WebseiteController extends Controller
     /** Kopf- und Fusszeile, soziale Netzwerke. */
     public function kopf(Request $request)
     {
-        $regeln = ['zeile1' => ['nullable', 'string', 'max:30'], 'zeile2' => ['nullable', 'string', 'max:30'], 'zeile3' => ['nullable', 'string', 'max:40'], 'fuss' => ['nullable', 'string', 'max:150']];
+        $regeln = ['zeile1' => ['nullable', 'string', 'max:30'], 'zeile2' => ['nullable', 'string', 'max:30'], 'zeile3' => ['nullable', 'string', 'max:40'], 'fuss' => ['nullable', 'string', 'max:150'],
+            'stil' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(Webseite::KOPF_STILE))], 'kontakt' => ['nullable', 'string', 'max:300'], 'email' => ['nullable', 'email', 'max:150']];
         $meldungen = [];
         foreach (Webseite::SOCIAL as $k => [$name, $hosts]) {
             $regeln['social.'.$k] = ['nullable', 'string', 'max:300', 'url:http,https', function (string $a, mixed $wert, \Closure $fehler) use ($hosts, $name) {
@@ -193,7 +194,7 @@ class WebseiteController extends Controller
             $meldungen['social.'.$k.'.url'] = 'Der Link für '.$name.' muss mit https:// oder http:// beginnen.';
         }
         $daten = $request->validate($regeln, $meldungen);
-        Einstellung::setze('webseite.kopf', collect(['zeile1', 'zeile2', 'zeile3', 'fuss'])->mapWithKeys(fn ($k) => [$k => trim((string) ($daten[$k] ?? ''))])->all());
+        Einstellung::setze('webseite.kopf', collect(['zeile1', 'zeile2', 'zeile3', 'fuss', 'stil', 'kontakt', 'email'])->mapWithKeys(fn ($k) => [$k => trim((string) ($daten[$k] ?? ''))])->all());
         Einstellung::setze('webseite.social', collect(Webseite::SOCIAL)->map(fn ($v, $k) => trim((string) ($daten['social'][$k] ?? '')))->all());
         Aktivitaet::protokolliere('webseite.kopf', 'Kopf- und Fusszeile der Webseite geändert');
 
@@ -219,11 +220,12 @@ class WebseiteController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'url' => ['nullable', 'url:http,https', 'max:300'],
             'hauptsponsor' => ['boolean'],
+            'gruppe' => ['nullable', 'string', 'max:60'],
             'sortierung' => ['nullable', 'integer', 'min:0', 'max:999'],
             // Keine SVG: koennen Skripte enthalten
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
         ], ['logo.mimes' => 'Das Logo muss ein PNG-, JPG- oder WebP-Bild sein.', 'logo.max' => 'Das Logo ist zu gross (höchstens 4 MB).', 'url.url' => 'Die Webseite muss mit https:// oder http:// beginnen.']);
-        $werte = ['name' => $daten['name'], 'url' => $daten['url'] ?? null, 'hauptsponsor' => $request->boolean('hauptsponsor'), 'sortierung' => $daten['sortierung'] ?? 0];
+        $werte = ['name' => $daten['name'], 'url' => $daten['url'] ?? null, 'hauptsponsor' => $request->boolean('hauptsponsor'), 'gruppe' => trim((string) ($daten['gruppe'] ?? '')) ?: null, 'sortierung' => $daten['sortierung'] ?? 0];
         $sponsor = $sponsor && $sponsor->exists ? tap($sponsor)->update($werte) : Sponsor::create($werte);
         if ($request->hasFile('logo')) {
             if ($sponsor->logo_pfad) {

@@ -5,16 +5,16 @@ import {
 
 Chart.register(BarController, BarElement, LineController, LineElement, PointElement, DoughnutController, ArcElement, CategoryScale, LinearScale, Tooltip, Legend, Filler);
 
-// Styleguide-Farben. Fuer mehrere Reihen werden Abstufungen von Rot und Nachtblau verwendet.
+// Styleguide-Farben. Fuer mehrere Reihen werden Abstufungen von Rot und Anthrazit verwendet.
 export const farben = {
-    rot: '#B8161C', nacht: '#14213D', gelb: '#F5D000', beton: '#5B6472', kreide: '#F6F5F0',
-    reihe: ['#B8161C', '#14213D', '#5B6472', '#D4737A', '#6B7A99', '#F5D000', '#A9AEB8', '#E9B9BB'],
+    rot: '#B8161C', nacht: '#141617', gelb: '#DAB5BB', beton: '#4A4E57', kreide: '#F2F3F5',
+    reihe: ['#B8161C', '#141617', '#4A4E57', '#D4737A', '#7A7E86', '#DAB5BB', '#A9AEB8', '#E9B9BB'],
 };
 
-Chart.defaults.font.family = '"Plus Jakarta Sans", Arial, sans-serif';
-Chart.defaults.font.size = 11;
+Chart.defaults.font.family = '"Barlow Condensed", Arial, sans-serif';
+Chart.defaults.font.size = 12;
 Chart.defaults.color = farben.beton;
-Chart.defaults.borderColor = 'rgba(20,33,61,0.08)';
+Chart.defaults.borderColor = 'rgba(20,22,23,0.08)';
 Chart.defaults.plugins.legend.labels.boxWidth = 10;
 Chart.defaults.plugins.legend.labels.boxHeight = 10;
 Chart.defaults.plugins.tooltip.backgroundColor = farben.nacht;

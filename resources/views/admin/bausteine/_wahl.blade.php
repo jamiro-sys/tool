@@ -1,5 +1,5 @@
 {{-- Auswahl eines Bausteins: name daten[k] --}}
-@php $id = 'b'.$b->id.'_'.$k; $wert = (string) ($alt ? old('daten.'.$k) : $b->wert($k)); @endphp
+@php $id = 'b'.$b->id.'_'.$k; $wert = (string) ($alt ? old('daten.'.$k) : $b->wert($k, $vorgabe ?? '')); @endphp
 <div class="{{ $klasse ?? '' }}">
     <label class="feld-label" for="{{ $id }}">{{ $label }}</label>
     <select id="{{ $id }}" name="daten[{{ $k }}]" class="feld">

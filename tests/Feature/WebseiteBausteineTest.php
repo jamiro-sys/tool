@@ -145,6 +145,7 @@ class WebseiteBausteineTest extends OkTestCase
             'kontakt' => [['titel' => 'Kontakt QQ', 'text' => 'Ruf an', 'email' => 'ok@example.ch', 'telefon' => '+41 71 000 00 00'], [], ['Kontakt QQ', 'mailto:ok@example.ch', 'tel:+41710000000']],
             'spalten' => [['titel' => 'Spalten QQ', 'text' => 'Links QQ', 'bild_seite' => 'links', 'knopf_text' => 'Mehr QQ', 'knopf_link' => 'https://example.ch'], ['bild' => UploadedFile::fake()->image('s.jpg')], ['Spalten QQ', 'Mehr QQ', 'data-spalten']],
             'hero' => [['ueber' => 'Banner Ueber', 'titel' => 'Banner QQ', 'text' => 'Kurz QQ', 'knopf_text' => 'Los QQ', 'knopf_link' => '/kontakt', 'hoehe' => 'gross'], [], ['Banner QQ', 'Los QQ', 'data-banner']],
+            'kacheln' => [['titel' => 'Kacheln QQ', 'kacheln' => [['symbol' => 'team', 'titel' => 'Teams QQ', 'link' => 'www.example.ch', 'linktext' => ''], ['symbol' => 'pokal', 'titel' => '', 'link' => '', 'linktext' => '']]], [], ['Kacheln QQ', 'Teams QQ', 'Mehr lesen', 'href="https://www.example.ch"', 'data-kachel']],
             'team' => [['titel' => 'Team QQ', 'spalten' => 3, 'form' => 'rund', 'personen' => [['name' => 'Anna QQ', 'rolle' => 'Präsidentin QQ', 'email' => 'anna@example.ch'], ['name' => '', 'rolle' => '']]],
                 ['personen_bild' => [0 => UploadedFile::fake()->image('anna.jpg', 300, 300)]], ['Team QQ', 'Anna QQ', 'Präsidentin QQ', 'data-person', 'rounded-full']],
             'faq' => [['titel' => 'Fragen QQ', 'eintraege' => [['frage' => 'Wann QQ?', 'antwort' => 'Am Samstag QQ'], ['frage' => '', 'antwort' => '']]], [], ['Fragen QQ', '<details', 'Am Samstag QQ']],
@@ -355,14 +356,16 @@ class WebseiteBausteineTest extends OkTestCase
     {
         $admin = $this->admin();
         // Standard
-        $this->get(route('webseite.start'))->assertSee('RAIFFEISEN')->assertSee('HALLENCUP')->assertSee('FC MÜNSTERLINGEN')->assertDontSee('data-social', false)->assertDontSee('data-recht', false);
+        // Standard: Kopf wie fcmuensterlingen.ch, ohne Kontakt im Fuss
+        $this->get(route('webseite.start'))->assertSee('RAIFFEISEN')->assertSee('HALLENCUP')->assertSee('data-kopf="verein"', false)->assertSee('fcm-logo-rot.svg')
+            ->assertDontSee('data-social', false)->assertDontSee('data-recht', false)->assertDontSee('mailto:', false);
 
         // Falsche Links
         $this->actingAs($admin)->post(route('admin.webseite.kopf'), ['social' => ['instagram' => 'javascript:alert(1)']])->assertSessionHasErrors('social.instagram');
         $this->actingAs($admin)->post(route('admin.webseite.kopf'), ['social' => ['facebook' => 'https://evil.example/fcm']])->assertSessionHasErrors('social.facebook');
 
         $this->actingAs($admin)->post(route('admin.webseite.kopf'), [
-            'zeile1' => 'FCM', 'zeile2' => 'HALLENTURNIER QQ', 'zeile3' => 'SEIT 1990', 'fuss' => 'Fusszeile QQ',
+            'zeile1' => 'FCM', 'zeile2' => 'HALLENTURNIER QQ', 'zeile3' => 'SEIT 1990', 'fuss' => 'Fusszeile QQ', 'stil' => 'anstoss',
             'social' => ['instagram' => 'https://www.instagram.com/fcm', 'facebook' => '', 'youtube' => 'https://youtube.com/@fcm', 'tiktok' => '', 'website' => 'https://www.fcmuensterlingen.ch'],
         ])->assertSessionHasNoErrors();
         auth()->logout();

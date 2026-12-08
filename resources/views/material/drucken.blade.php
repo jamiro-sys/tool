@@ -9,7 +9,7 @@
     <style>
         @page { size: A4; margin: 12mm; }
         @media print { a { color: inherit; text-decoration: none; } .gruppe { break-inside: avoid-page; } thead { display: table-header-group; } }
-        .haken { width: 14px; height: 14px; border: 1.5px solid #14213D; display: inline-block; }
+        .haken { width: 14px; height: 14px; border: 1.5px solid #141617; display: inline-block; }
     </style>
 </head>
 <body class="bg-white text-nacht">
