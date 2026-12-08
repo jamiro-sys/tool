@@ -1,6 +1,36 @@
 {{-- Sponsoren: gross (Hauptsponsor plus Raster) oder als Logo-Band --}}
 @php $sponsoren = \App\Support\Bausteine::sponsoren(); $titel = trim((string) $b->wert('titel')); @endphp
-@if ($b->wert('anzeige') === 'band')
+@if ($b->wert('anzeige') === 'gruppen')
+    {{-- Nach Gruppen wie auf fcmuensterlingen.ch: Hauptsponsor zuerst, dann die Gruppen in der Reihenfolge ihrer Sponsoren, ohne Gruppe am Schluss --}}
+    @php
+        $gruppen = $sponsoren->groupBy(fn ($s) => $s->hauptsponsor ? "\0haupt" : (trim((string) $s->gruppe) ?: "\0weitere"))
+            ->sortBy(fn ($g, $k) => $k === "\0haupt" ? -1 : ($k === "\0weitere" ? PHP_INT_MAX : $g->min('sortierung')));
+        $gruppenName = fn ($k) => match ($k) { "\0haupt" => \App\Support\Bausteine::text($b, 'haupt'), "\0weitere" => \App\Support\Bausteine::text($b, 'weitere'), default => $k };
+    @endphp
+    <div data-sponsorengruppen>
+        @if ($titel !== '')<h2 class="titel mb-6 text-2xl sm:text-3xl">{{ $titel }}</h2>@endif
+        @if ($sponsoren->isEmpty())
+            <p class="karte-hell border-l-4 border-gelb bg-white px-5 py-4 text-sm">{{ \App\Support\Bausteine::text($b, 'leer') }}</p>
+        @else
+            <div class="grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($gruppen as $k => $liste)
+                    <section data-sponsorgruppe>
+                        <h3 class="font-titel text-xl font-bold uppercase text-rot [overflow-wrap:anywhere] sm:text-2xl">{{ $gruppenName($k) }}</h3>
+                        <ul class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-4">
+                            @foreach ($liste as $s)
+                                <li data-sponsor>
+                                    <a @if ($s->url) href="{{ $s->url }}" target="_blank" rel="noopener" @endif class="flex min-h-[56px] items-center">
+                                        @if ($s->logo_pfad)<img src="{{ route('webseite.logo', $s) }}" alt="{{ $s->name }}" loading="lazy" class="{{ $s->hauptsponsor ? 'max-h-20' : 'max-h-14' }} w-auto max-w-[220px] object-contain">@else<span class="text-base font-bold">{{ $s->name }}</span>@endif
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endforeach
+            </div>
+        @endif
+    </div>
+@elseif ($b->wert('anzeige') === 'band')
     @if ($sponsoren->isNotEmpty())
         <div data-sponsorenband>
             @if ($titel !== '')<h2 class="titel mb-4 text-xl">{{ $titel }}</h2>@endif

@@ -203,6 +203,7 @@ Route::middleware(['auth', 'aktiv'])->group(function () {
         Route::get('/webseite/editor/{schluessel}', [Admin\WebseiteController::class, 'editor'])->where('schluessel', '[a-z]+')->name('webseite.editor');
         Route::post('/webseite/editor/{schluessel}/meta', [Admin\WebseiteController::class, 'meta'])->where('schluessel', '[a-z]+(-[0-9]+)?')->name('webseite.meta');
         Route::post('/webseite/bloecke', [Admin\BausteinController::class, 'neu'])->name('webseite.block.neu');
+        Route::post('/webseite/bloecke/grundgeruest', [Admin\BausteinController::class, 'grundgeruest'])->name('webseite.block.grundgeruest');
         Route::post('/webseite/bloecke/reihenfolge', [Admin\BausteinController::class, 'reihenfolge'])->name('webseite.block.reihenfolge');
         Route::post('/webseite/bloecke/{block}', [Admin\BausteinController::class, 'speichern'])->name('webseite.block.speichern');
         Route::post('/webseite/bloecke/{block}/verschieben', [Admin\BausteinController::class, 'verschieben'])->name('webseite.block.verschieben');

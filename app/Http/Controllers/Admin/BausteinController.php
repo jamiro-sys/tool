@@ -51,6 +51,42 @@ class BausteinController extends Controller
         return $this->zurueck($b, 'Baustein «'.Bausteine::name($b->typ).'» hinzugefügt. Jetzt ausfüllen und speichern.', true);
     }
 
+    /**
+     * Grundgeruest wie fcmuensterlingen.ch: Banner, Kacheln, Turniere und Sponsoren zuoberst einsetzen, ohne Inhalt.
+     * Was auf der Seite schon vorhanden ist (z. B. die Turnierliste), kommt nicht doppelt. Bestehende Bausteine bleiben darunter.
+     */
+    public function grundgeruest(Request $request)
+    {
+        $daten = $request->validate(['seite' => ['required', 'string', 'max:40', function (string $a, mixed $w, \Closure $fehler) {
+            if (! Webseite::seiteGibtEs((string) $w)) {
+                $fehler('Diese Seite gibt es nicht.');
+            }
+        }]]);
+        $seite = $daten['seite'];
+        $vorhanden = WebseiteBlock::where('seite', $seite)->pluck('typ')->all();
+        $neu = array_values(array_diff(Bausteine::GRUNDGERUEST, $vorhanden));
+        if (! $neu) {
+            return redirect(Webseite::seitenUrl($seite).'?gestalten=1')->with('warnung', 'Banner, Kacheln, Turniere und Sponsoren sind auf dieser Seite schon da.');
+        }
+        $erster = null;
+        foreach ($neu as $n => $typ) {
+            $d = Bausteine::standard($typ);
+            if ($typ === 'sponsoren') {
+                $d['anzeige'] = 'gruppen';
+            }
+            // Banner und Kacheln zuoberst; Sponsoren ans Ende, wenn die Turnierliste schon da ist (wie auf fcmuensterlingen.ch unten)
+            $unten = in_array('turniere', $vorhanden, true) && array_search($typ, Bausteine::GRUNDGERUEST, true) > array_search('turniere', Bausteine::GRUNDGERUEST, true);
+            $b = WebseiteBlock::create(['seite' => $seite, 'typ' => $typ, 'daten' => $d, 'sortierung' => ($unten ? 100000 : -1000) + $n, 'hintergrund' => $typ === 'hero' ? 'rot' : 'kreide']);
+            $erster ??= $b;
+        }
+        $this->neuNummerieren($seite);
+        Aktivitaet::protokolliere('webseite.baustein', 'Grundgerüst auf der Seite «'.Webseite::seitenName($seite).'» eingesetzt');
+        $namen = collect($neu)->map(fn ($t) => Bausteine::name($t))->implode(', ');
+
+        return redirect(Webseite::seitenUrl($seite).'?gestalten=1&offen='.$erster->id.'#baustein-'.$erster->id)
+            ->with('erfolg', 'Grundgerüst eingesetzt: '.$namen.'. Bisherige Bausteine bleiben erhalten.');
+    }
+
     public function speichern(Request $request, WebseiteBlock $block)
     {
         // Links wie getippt annehmen (www.verein.ch, name@verein.ch)
@@ -60,7 +96,7 @@ class BausteinController extends Controller
                 $daten[$k] = \App\Support\Textformat::linkNormalisieren($daten[$k]);
             }
         }
-        foreach (['knoepfe', 'eintraege'] as $liste) {
+        foreach (['knoepfe', 'eintraege', 'kacheln'] as $liste) {
             foreach ((array) ($daten[$liste] ?? []) as $i => $e) {
                 if (is_array($e) && isset($e['link']) && is_string($e['link'])) {
                     $daten[$liste][$i]['link'] = \App\Support\Textformat::linkNormalisieren($e['link']);

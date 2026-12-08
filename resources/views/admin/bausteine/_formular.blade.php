@@ -231,8 +231,8 @@
 
     @case('sponsoren')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
-        @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['band' => 'Logo-Band (alle gleich gross)', 'gross' => 'Hauptsponsor gross, weitere im Raster']])
-        <p class="text-xs text-beton sm:col-span-2">Sponsoren und Logos pflegst du unter Webseite > Sponsoren.</p>
+        @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['band' => 'Logo-Band (alle gleich gross)', 'gross' => 'Hauptsponsor gross, weitere im Raster', 'gruppen' => 'Nach Gruppen wie fcmuensterlingen.ch']])
+        <p class="text-xs text-beton sm:col-span-2">Sponsoren, Logos und Gruppen (z. B. Co-Sponsoren, Ausrüster) pflegst du unter Webseite > Sponsoren.</p>
         @break
 
     @case('kontakt')
@@ -253,6 +253,35 @@
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /kontakt', 'liste' => true])
         @break
 
+    @case('kacheln')
+        @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel über den Kacheln (freiwillig)', 'max' => 120, 'klasse' => 'sm:col-span-2'])
+        @php $kacheln = $alt ? array_values((array) old('daten.kacheln', [])) : (array) $b->wert('kacheln', []); @endphp
+        <div class="sm:col-span-2" x-data="{ kacheln: {{ \Illuminate\Support\Js::from(array_values($kacheln ?: [['symbol' => 'team', 'titel' => '', 'link' => '', 'linktext' => '']])) }} }" data-kacheln-formular>
+            <template x-for="(k, n) in kacheln" :key="n">
+                <div class="mb-3 grid gap-2 border-l-2 border-rot/40 pl-3 sm:grid-cols-2">
+                    <div class="flex items-center justify-between sm:col-span-2"><span class="label" x-text="'Kachel ' + (n + 1)"></span>
+                        <span class="flex gap-1">
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n > 0 && kacheln.splice(n - 1, 0, kacheln.splice(n, 1)[0])" :disabled="n === 0" aria-label="Nach vorne"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button><button type="button" class="knopf-leise knopf-klein px-2" x-on:click="n < kacheln.length - 1 && kacheln.splice(n + 1, 0, kacheln.splice(n, 1)[0])" :disabled="n === kacheln.length - 1" aria-label="Nach hinten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="kacheln.splice(n, 1)" aria-label="Kachel entfernen"><x-icon name="x" class="h-4 w-4" /></button>
+                        </span></div>
+                    <div class="sm:col-span-2"><span class="feld-label">Symbol</span>
+                        <div class="mt-1 flex flex-wrap gap-1">
+                            @foreach (\App\Support\Bausteine::KACHEL_SYMBOLE as $sym => $symName)
+                                <button type="button" class="flex h-10 w-10 items-center justify-center border" :class="k.symbol === '{{ $sym }}' ? 'border-rot bg-rot text-white' : 'border-nacht/15 bg-white text-rot hover:border-rot'" x-on:click="k.symbol = '{{ $sym }}'" title="{{ $symName }}" aria-label="{{ $symName }}">@include('admin.bausteine._symbol', ['name' => $sym])</button>
+                            @endforeach
+                        </div>
+                        <input type="hidden" :name="'daten[kacheln][' + n + '][symbol]'" :value="k.symbol"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_kt' + n">Titel</label><input :id="'b{{ $b->id }}_kt' + n" type="text" :name="'daten[kacheln][' + n + '][titel]'" x-model="k.titel" maxlength="60" class="feld" placeholder="z.B. Turniere"></div>
+                    <div><label class="feld-label" :for="'b{{ $b->id }}_kl' + n">Link</label><input :id="'b{{ $b->id }}_kl' + n" type="text" :name="'daten[kacheln][' + n + '][link]'" x-model="k.link" maxlength="300" class="feld" placeholder="Seite wählen oder www..." list="webseite-links" data-link></div>
+                    <div class="sm:col-span-2"><label class="feld-label" :for="'b{{ $b->id }}_kx' + n">Linktext (leer = «Mehr lesen»)</label><input :id="'b{{ $b->id }}_kx' + n" type="text" :name="'daten[kacheln][' + n + '][linktext]'" x-model="k.linktext" maxlength="40" class="feld" placeholder="Mehr lesen"></div>
+                </div>
+            </template>
+            <button type="button" class="label flex items-center gap-1 text-rot" x-show="kacheln.length < 4" x-on:click="kacheln.push({ symbol: 'info', titel: '', link: '', linktext: '' })"><x-icon name="plus" class="h-4 w-4" /> Kachel hinzufügen</button>
+            <p class="mt-2 text-xs text-beton">Höchstens vier. Kacheln ohne Titel erscheinen nicht.</p>
+            @if ($alt) @foreach ($errors->get('daten.kacheln.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
+        </div>
+        @break
+
     @case('hero')
         @include('admin.bausteine._bild', $p + ['label' => 'Hintergrundbild (freiwillig)', 'klasse' => 'sm:col-span-2'])
         @include('admin.bausteine._feld', $p + ['k' => 'ueber', 'label' => 'Überzeile', 'max' => 60])
@@ -261,7 +290,9 @@
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_text', 'label' => 'Knopftext (freiwillig)', 'max' => 40])
         @include('admin.bausteine._feld', $p + ['k' => 'knopf_link', 'label' => 'Knopf-Link', 'max' => 300, 'platzhalter' => 'z.B. www.verein.ch oder /spielplan', 'liste' => true])
         @include('admin.bausteine._wahl', $p + ['k' => 'hoehe', 'label' => 'Höhe', 'optionen' => ['normal' => 'Normal', 'gross' => 'Gross']])
-        <p class="text-xs text-beton sm:col-span-2 sm:self-end">Mit Bild liegt immer eine anthrazitfarbene Abdeckung darüber, damit die weisse Schrift lesbar bleibt. Ohne Bild gilt die Hintergrundfarbe.</p>
+        {{-- Aeltere Banner ohne Angabe bleiben dunkel abgedeckt --}}
+        @include('admin.bausteine._wahl', $p + ['k' => 'bildstil', 'vorgabe' => 'dunkel', 'label' => 'Bild', 'optionen' => ['rot' => 'Rot getönt (wie fcmuensterlingen.ch)', 'dunkel' => 'Farbig, dunkel abgedeckt']])
+        <p class="text-xs text-beton sm:col-span-2">Rot getönt: Das Foto wird rot-weiss wie auf fcmuensterlingen.ch, Titel und Text stehen auf einem roten Feld. Dunkel abgedeckt: Das Foto bleibt farbig, darüber liegt Anthrazit. Ohne Bild gilt die Hintergrundfarbe.</p>
         @break
 
     @case('team')

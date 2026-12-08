@@ -32,14 +32,29 @@ class Bausteine
         'karte' => ['Karte', 'Halle oder Adresse mit Karte von OpenStreetMap.', 'karte'],
         'turniere' => ['Turnierliste', 'Turnierkarten mit Datum, Halle und Spielplan-Link.', 'pokal'],
         'countdown' => ['Countdown', 'Zählt bis zum nächsten Turnier oder einem Datum.', 'uhr'],
-        'sponsoren' => ['Sponsoren', 'Logos der Sponsoren, gross oder als Band.', 'sponsor'],
+        'sponsoren' => ['Sponsoren', 'Logos der Sponsoren: nach Gruppen, gross oder als Band.', 'sponsor'],
         'kontakt' => ['Kontaktbox', 'Text, E-Mail und Telefon des OK.', 'mail'],
         'spalten' => ['Zwei Spalten', 'Text und Bild nebeneinander.', 'spalten'],
-        'hero' => ['Banner', 'Grosses Bild über die ganze Breite mit Titel und Knopf.', 'banner'],
+        'hero' => ['Banner', 'Grosses Bild über die ganze Breite, rot getönt wie auf fcmuensterlingen.ch, mit Titel und Knopf.', 'banner'],
+        'kacheln' => ['Kacheln', 'Zwei bis vier graue Kacheln mit Symbol, Titel und Link, wie auf fcmuensterlingen.ch.', 'kacheln'],
         'team' => ['Team', 'Personen mit Foto, Funktion und Kontakt, z. B. das OK.', 'team'],
         'faq' => ['Fragen und Antworten', 'Aufklapper, z. B. für häufige Fragen.', 'faq'],
         'abstand' => ['Abstand oder Linie', 'Luft zwischen Bausteinen, auf Wunsch mit Linie.', 'abstand'],
     ];
+
+    /** Gruppen in der Auswahl «Baustein hinzufuegen»: Titel => Typen. */
+    public const GRUPPEN = [
+        'Aufbau wie fcmuensterlingen.ch' => ['hero', 'kacheln', 'turniere', 'sponsoren'],
+        'Text und Bild' => ['titel', 'text', 'spalten', 'bild', 'galerie', 'video'],
+        'Infos für Besucher' => ['knopf', 'links', 'downloads', 'tabelle', 'karte', 'countdown', 'kontakt', 'team', 'faq'],
+        'Gliederung' => ['abstand'],
+    ];
+
+    /** Grundgeruest einer Startseite wie fcmuensterlingen.ch: Banner, Kacheln, Turniere, Sponsoren (ohne Inhalte). */
+    public const GRUNDGERUEST = ['hero', 'kacheln', 'turniere', 'sponsoren'];
+
+    /** Symbole fuer Kacheln: Schluessel => Name. Gezeichnet in admin.bausteine._symbol. */
+    public const KACHEL_SYMBOLE = ['team' => 'Mannschaften', 'pokal' => 'Pokal', 'kalender' => 'Kalender', 'ball' => 'Ball', 'hand' => 'Handschlag', 'sponsor' => 'Stern', 'tabelle' => 'Spielplan', 'karte' => 'Ort', 'info' => 'Info', 'download' => 'Download', 'bild' => 'Fotos', 'mail' => 'Kontakt'];
 
     /** Hintergruende: FCM-Farben zuerst, dazu jede eigene Farbe. Die Schrift passt sich an (Weiss auf dunklen Flaechen). */
     public const HINTERGRUENDE = ['kreide' => 'Weiss (ohne Fläche)', 'weiss' => 'Hellgrau', 'nacht' => 'Anthrazit', 'rot' => 'FCM-Rot', 'eigen' => 'Eigene Farbe'];
@@ -256,9 +271,10 @@ class Bausteine
             'turniere' => ['titel' => 'Turniere', 'anzeige' => 'kommende', 'band' => false],
             'countdown' => ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes', 'datum' => '', 'zeit' => '', 'unterzeile_art' => 'auto', 'unterzeile' => ''],
             'sponsoren' => ['titel' => '', 'anzeige' => 'band'],
+            'kacheln' => ['titel' => '', 'kacheln' => []],
             'kontakt' => ['titel' => '', 'text' => '', 'email' => '', 'telefon' => ''],
             'spalten' => ['titel' => '', 'text' => '', 'bild' => null, 'bild_name' => '', 'bild_text' => '', 'bild_seite' => 'rechts', 'knopf_text' => '', 'knopf_link' => ''],
-            'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal'],
+            'hero' => ['bild' => null, 'ueber' => '', 'titel' => '', 'text' => '', 'knopf_text' => '', 'knopf_link' => '', 'hoehe' => 'normal', 'bildstil' => 'rot'],
             'team' => ['titel' => '', 'spalten' => 4, 'spalten_handy' => 2, 'form' => 'hoch', 'gruppieren' => false, 'personen' => []],
             'faq' => ['titel' => '', 'eintraege' => []],
             'abstand' => ['groesse' => 'mittel', 'linie' => false],
@@ -303,11 +319,13 @@ class Bausteine
             'turniere' => $titel + ['daten.anzeige' => ['required', Rule::in(['kommende', 'beide', 'resultate'])], 'daten.band' => ['nullable', 'boolean']],
             'countdown' => $titel + ['daten.ziel' => ['required', Rule::in(['naechstes', 'datum'])], 'daten.datum' => ['nullable', 'date', 'required_if:daten.ziel,datum'], 'daten.zeit' => ['nullable', 'date_format:H:i'],
                 'daten.unterzeile_art' => ['nullable', Rule::in(['auto', 'eigen', 'keine'])], 'daten.unterzeile' => ['nullable', 'string', 'max:200']],
-            'sponsoren' => $titel + ['daten.anzeige' => ['required', Rule::in(['gross', 'band'])]],
+            'sponsoren' => $titel + ['daten.anzeige' => ['required', Rule::in(['gross', 'band', 'gruppen'])]],
+            'kacheln' => $titel + ['daten.kacheln' => ['nullable', 'array', 'max:4'], 'daten.kacheln.*.symbol' => ['nullable', Rule::in(array_keys(self::KACHEL_SYMBOLE))],
+                'daten.kacheln.*.titel' => ['nullable', 'string', 'max:60', 'required_with:daten.kacheln.*.link'], 'daten.kacheln.*.link' => self::LINK, 'daten.kacheln.*.linktext' => ['nullable', 'string', 'max:40']],
             'kontakt' => $titel + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.email' => ['nullable', 'email', 'max:150'], 'daten.telefon' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+ ()\/.-]+$/']],
             'spalten' => $titel + $bild + ['daten.text' => ['nullable', 'string', 'max:40000'], 'daten.bild_name' => ['nullable', 'string', 'max:120'], 'daten.bild_text' => ['nullable', 'string', 'max:300'], 'daten.bild_seite' => ['required', Rule::in(['links', 'rechts'])], 'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK],
             'hero' => $bild + ['daten.ueber' => ['nullable', 'string', 'max:60'], 'daten.titel' => ['nullable', 'string', 'max:120'], 'daten.text' => ['nullable', 'string', 'max:500'],
-                'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])]],
+                'daten.knopf_text' => ['nullable', 'string', 'max:40'], 'daten.knopf_link' => self::LINK, 'daten.hoehe' => ['required', Rule::in(['normal', 'gross'])], 'daten.bildstil' => ['nullable', Rule::in(['rot', 'dunkel'])]],
             'team' => $titel + ['daten.spalten' => ['required', Rule::in([2, 3, 4, 5, 6, 7, 8])], 'daten.spalten_handy' => ['nullable', Rule::in([1, 2, 3])], 'daten.form' => ['required', Rule::in(['quadrat', 'hoch', 'rund'])], 'daten.gruppieren' => ['nullable', 'boolean'],
                 'daten.personen' => ['nullable', 'array', 'max:60'], 'daten.personen.*.name' => ['nullable', 'string', 'max:80'], 'daten.personen.*.bereich' => ['nullable', 'string', 'max:60'], 'daten.personen.*.rolle' => ['nullable', 'string', 'max:80'],
                 'daten.personen.*.text' => ['nullable', 'string', 'max:500'], 'daten.personen.*.email' => ['nullable', 'email', 'max:150'],
@@ -352,6 +370,8 @@ class Bausteine
         'daten.knopf_link.regex' => Textformat::LINK_FEHLER,
         'daten.link.regex' => Textformat::LINK_FEHLER,
         'daten.eintraege.*.link.regex' => Textformat::LINK_FEHLER,
+        'daten.kacheln.*.titel.required_with' => 'Jede Kachel mit Link braucht einen Titel.',
+        'daten.kacheln.*.link.regex' => Textformat::LINK_FEHLER,
         'daten.knoepfe.*.text.required_with' => 'Jeder Knopf braucht einen Text.',
         'daten.knoepfe.*.link.required_with' => 'Jeder Knopf braucht einen Link.',
         'daten.eintraege.*.link.required_with' => 'Jeder Eintrag braucht einen Link.',
@@ -390,7 +410,7 @@ class Bausteine
                 $d[$k] = $bool($k);
             }
         }
-        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form', 'karussell_bild', 'beschriftung'] as $k) {
+        foreach (['breite', 'quelle', 'anzeige', 'ausrichtung', 'bild_seite', 'hoehe', 'groesse', 'ziel', 'unterzeile_art', 'form', 'karussell_bild', 'beschriftung', 'bildstil'] as $k) {
             if (array_key_exists($k, $d) && isset($neu[$k])) {
                 $d[$k] = (string) $neu[$k];
             }
@@ -439,6 +459,12 @@ class Bausteine
             case 'knopf':
                 $d['knoepfe'] = collect((array) ($neu['knoepfe'] ?? []))->map(fn ($k) => ['text' => trim((string) ($k['text'] ?? '')), 'link' => trim((string) ($k['link'] ?? '')), 'stil' => in_array($k['stil'] ?? '', ['rot', 'nacht', 'rahmen'], true) ? $k['stil'] : 'rot'])
                     ->filter(fn ($k) => $k['text'] !== '' && $k['link'] !== '')->take(4)->values()->all();
+                break;
+            case 'kacheln':
+                $d['kacheln'] = collect((array) ($neu['kacheln'] ?? []))->map(fn ($e) => [
+                    'symbol' => isset(self::KACHEL_SYMBOLE[$e['symbol'] ?? '']) ? $e['symbol'] : 'info',
+                    'titel' => trim((string) ($e['titel'] ?? '')), 'link' => trim((string) ($e['link'] ?? '')), 'linktext' => trim((string) ($e['linktext'] ?? '')),
+                ])->filter(fn ($e) => $e['titel'] !== '')->take(4)->values()->all();
                 break;
             case 'links':
                 $d['eintraege'] = collect((array) ($neu['eintraege'] ?? []))->map(fn ($e) => ['text' => trim((string) ($e['text'] ?? '')), 'link' => trim((string) ($e['link'] ?? '')), 'info' => trim((string) ($e['info'] ?? ''))])
@@ -734,7 +760,8 @@ class Bausteine
             'karte' => $b->wert('quelle') === 'turniere' ? 'Hallen der kommenden Turniere' : ($t('name') ?: $t('adresse')),
             'turniere' => ['kommende' => 'Kommende Turniere', 'beide' => 'Kommende und Resultate', 'resultate' => 'Resultate'][$b->wert('anzeige')] ?? '',
             'countdown' => $b->wert('ziel') === 'datum' ? (string) $t('datum') : 'Bis zum nächsten Turnier',
-            'sponsoren' => $b->wert('anzeige') === 'gross' ? 'Hauptsponsor gross, weitere im Raster' : 'Logo-Band',
+            'sponsoren' => ['gross' => 'Hauptsponsor gross, weitere im Raster', 'gruppen' => 'Nach Gruppen wie fcmuensterlingen.ch'][$b->wert('anzeige')] ?? 'Logo-Band',
+            'kacheln' => collect((array) $b->wert('kacheln', []))->pluck('titel')->implode(', ') ?: 'Noch keine Kacheln',
             'kontakt' => $t('email') ?: Textformat::nurText($t('text')),
             'spalten', 'hero' => $t('titel') ?: Textformat::nurText($t('text')),
             'team' => ($n = count((array) $b->wert('personen', []))) ? $n.' '.($n === 1 ? 'Person' : 'Personen').': '.collect((array) $b->wert('personen', []))->pluck('name')->filter()->implode(', ') : 'Noch keine Personen',

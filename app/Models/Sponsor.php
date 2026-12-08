@@ -10,7 +10,7 @@ class Sponsor extends Model
 {
     protected $table = 'sponsoren';
 
-    protected $fillable = ['name', 'url', 'logo_pfad', 'logo_mime', 'hauptsponsor', 'sortierung'];
+    protected $fillable = ['name', 'url', 'gruppe', 'logo_pfad', 'logo_mime', 'hauptsponsor', 'sortierung'];
 
     protected function casts(): array
     {

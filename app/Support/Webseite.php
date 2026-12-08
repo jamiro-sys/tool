@@ -43,12 +43,19 @@ class Webseite
 
     public const KOPF_STANDARD = ['zeile1' => 'RAIFFEISEN', 'zeile2' => 'HALLENCUP', 'zeile3' => 'FC MÜNSTERLINGEN', 'fuss' => 'Raiffeisen-Hallencup | FC Münsterlingen'];
 
-    /** Kopf- und Fusszeile mit Standardwerten. */
+    /** Aussehen des Kopfs: wie fcmuensterlingen.ch (weiss, Menue rechts) oder Kopfzeile «Anstoss» (rot). */
+    public const KOPF_STILE = ['verein' => 'Wie fcmuensterlingen.ch (weiss, Menü rechts)', 'anstoss' => 'Kopfzeile «Anstoss» (rot, Menü darunter)'];
+
+    /** Kopf- und Fusszeile mit Standardwerten. Kontakt und E-Mail im Fuss bleiben leer, bis das OK sie eintraegt. */
     public static function kopf(): array
     {
         $g = (array) Einstellung::wertSicher('webseite.kopf', []);
+        $kopf = collect(self::KOPF_STANDARD)->map(fn ($std, $k) => trim((string) ($g[$k] ?? '')) ?: $std)->all();
+        $kopf['stil'] = isset(self::KOPF_STILE[$g['stil'] ?? '']) ? $g['stil'] : 'verein';
+        $kopf['kontakt'] = trim((string) ($g['kontakt'] ?? ''));
+        $kopf['email'] = trim((string) ($g['email'] ?? ''));
 
-        return collect(self::KOPF_STANDARD)->map(fn ($std, $k) => trim((string) ($g[$k] ?? '')) ?: $std)->all();
+        return $kopf;
     }
 
     /** @return array<string, string> nur ausgefuellte Links */
