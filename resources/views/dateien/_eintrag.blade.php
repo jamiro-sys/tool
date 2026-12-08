@@ -7,7 +7,7 @@
     <div class="flex items-center gap-3">
         <span class="flex h-9 w-11 shrink-0 items-center justify-center text-[10px] font-extrabold uppercase tracking-label {{ $d->typ === 'datei' ? 'bg-nacht text-white' : 'border border-nacht/20 text-nacht' }}">{{ \Illuminate\Support\Str::limit($d->endung(), 4, '') }}</span>
         <x-datei-link :d="$d" class="min-w-0 flex-1 hover:text-rot">
-            <span class="flex items-center gap-2"><span class="block truncate text-sm font-bold">{{ $d->titel }}</span>@if ($d->oeffentlich)<span class="marke-rahmen shrink-0" title="Unter Admin > Webseite freigegeben">Auf der Webseite</span>@endif</span>
+            <span class="flex items-center gap-2"><span class="block truncate text-sm font-bold">{{ $d->titel }}</span></span>
             <span class="block truncate text-xs text-beton">{{ collect([($pfad ?? false) ? ($d->ordner ? $d->ordner->pfad() : ($d->ressort?->name ?? 'Allgemein')) : null, $d->groesseText(), $d->user?->name, $d->created_at->format('d.m.Y')])->filter()->implode(' | ') }}</span>
         </x-datei-link>
         @if ($d->typ === 'datei')<a href="{{ route('dokumente.download', $d) }}" class="knopf-leise knopf-klein" aria-label="{{ $d->titel }} herunterladen"><x-icon name="download" class="h-4 w-4" /></a>@endif

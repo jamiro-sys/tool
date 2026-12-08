@@ -1,6 +1,6 @@
 @php $hier = (string) old('_sponsor') === (string) ($s?->id ?? 'neu'); $wert = fn ($k, $standard) => $hier ? old($k, $standard) : $standard; @endphp
 <form method="POST" action="{{ route('admin.webseite.sponsor', $s) }}" enctype="multipart/form-data" class="grid gap-3 sm:grid-cols-2">@csrf
-    <input type="hidden" name="_sponsor" value="{{ $s?->id ?? 'neu' }}">
+    <input type="hidden" name="_sponsor" value="{{ $s?->id ?? 'neu' }}"><input type="hidden" name="_panel" value="sponsoren"><input type="hidden" name="zurueck" value="{{ $hier ?? '/' }}">
     <div><label class="feld-label" for="sp_name_{{ $s?->id ?? 'neu' }}">Name</label><input id="sp_name_{{ $s?->id ?? 'neu' }}" name="name" class="feld" required maxlength="120" value="{{ $wert('name', $s?->name) }}"></div>
     <div><label class="feld-label" for="sp_url_{{ $s?->id ?? 'neu' }}">Webseite</label><input id="sp_url_{{ $s?->id ?? 'neu' }}" name="url" type="url" class="feld" maxlength="300" value="{{ $wert('url', $s?->url) }}" placeholder="https://"></div>
     <div><label class="feld-label" for="sp_logo_{{ $s?->id ?? 'neu' }}">Logo {{ $s?->logo_pfad ? '(ersetzen)' : '' }}</label><input id="sp_logo_{{ $s?->id ?? 'neu' }}" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="feld"><p class="mt-1 text-xs text-beton">PNG, JPG oder WebP, am besten auf weissem oder durchsichtigem Grund.</p></div>

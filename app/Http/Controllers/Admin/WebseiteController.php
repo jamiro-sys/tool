@@ -4,12 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Aktivitaet;
-use App\Models\Ausgabe;
-use App\Models\Dokument;
 use App\Models\Einstellung;
 use App\Models\Sponsor;
 use App\Models\WebseiteBlock;
 use App\Models\WebseiteSeite;
+use App\Models\WebseiteTurnier;
 use App\Support\Bausteine;
 use App\Support\Webseite;
 use App\Support\WebseiteBild;
@@ -21,20 +20,21 @@ use Illuminate\Support\Facades\Storage;
 /** Pflege der oeffentlichen Turnierwebseite (nur Admin). */
 class WebseiteController extends Controller
 {
+    /** Die Webseite wird nur noch im Gestalter gepflegt: Admin > Webseite fuehrt direkt dorthin. */
     public function index()
     {
-        return view('admin.webseite', [
-            'turniere' => Ausgabe::with(['turnier', 'halle', 'verknuepfungen'])->orderByDesc('datum_von')->get(),
-            'sponsoren' => Sponsor::reihenfolge()->get(),
-            'dateien' => Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderByDesc('oeffentlich')->orderBy('titel')->get(),
-            'festeReiter' => Webseite::festeReiter()->sortBy('sortierung'),
-            'seiten' => WebseiteSeite::orderBy('sortierung')->orderBy('titel')->get(),
-            'alleSeiten' => Webseite::seiten(),
-            'anzahl' => WebseiteBlock::selectRaw('seite, count(*) as n')->groupBy('seite')->pluck('n', 'seite'),
-            'ankuendigung' => Webseite::ankuendigung(),
-            'kopf' => Webseite::kopf(),
-            'social' => (array) \App\Models\Einstellung::wertSicher('webseite.social', []),
-        ]);
+        return redirect(route('webseite.start').'?gestalten=1&panel=menu');
+    }
+
+    /** Nach dem Speichern zurueck in den Gestalter, auf dieselbe Seite und mit offenem Feld. */
+    protected function gestalter(string $panel, ?string $pfad = null)
+    {
+        $pfad ??= (string) request('zurueck');
+        if (! preg_match('#^/[a-z0-9/-]*$#', $pfad) || str_starts_with($pfad, '//') || str_starts_with($pfad, '/admin')) {
+            $pfad = '/';
+        }
+
+        return redirect(url($pfad).'?gestalten=1&panel='.$panel);
     }
 
     /** Adressen, die eine eigene Seite nicht belegen darf. */
@@ -62,7 +62,7 @@ class WebseiteController extends Controller
         }
         Aktivitaet::protokolliere('webseite.reiter', 'Reiter der Webseite geändert');
 
-        return redirect(route('admin.webseite').'#seiten')->with('erfolg', 'Reiter gespeichert.');
+        return $this->gestalter('seiten')->with('erfolg', 'Reiter gespeichert.');
     }
 
     public function ankuendigung(Request $request)
@@ -75,45 +75,25 @@ class WebseiteController extends Controller
         ], ['text.required_if' => 'Für ein sichtbares Band braucht es einen Text.', 'link.regex' => \App\Support\Textformat::LINK_FEHLER]);
         Einstellung::setze('webseite.ankuendigung', ['aktiv' => $request->boolean('aktiv'), 'text' => trim((string) ($daten['text'] ?? '')), 'link' => trim((string) ($daten['link'] ?? '')), 'linktext' => trim((string) ($daten['linktext'] ?? ''))]);
 
-        return redirect(route('admin.webseite').'#ankuendigung')->with('erfolg', $request->boolean('aktiv') ? 'Ankündigung ist sichtbar.' : 'Ankündigung gespeichert, sie ist ausgeschaltet.');
+        return $this->gestalter('ankuendigung')->with('erfolg', $request->boolean('aktiv') ? 'Ankündigung ist sichtbar.' : 'Ankündigung gespeichert, sie ist ausgeschaltet.');
     }
 
+    /** Alte Adressen der Seiten-Editoren fuehren in den Gestalter. */
     public function seiteNeu()
     {
-        return view('admin.webseite-seite', $this->editorDaten('neu', new WebseiteSeite(['sichtbar' => false, 'sortierung' => 60])));
+        return redirect(route('webseite.start').'?gestalten=1&panel=seiten');
     }
 
     public function seiteBearbeiten(WebseiteSeite $seite)
     {
-        return view('admin.webseite-seite', $this->editorDaten('seite-'.$seite->id, $seite));
+        return redirect(route('webseite.seite', $seite->slug).'?gestalten=1&panel=seite');
     }
 
-    /** Editor einer festen Seite (Startseite, Spielplan, ..., Impressum, Datenschutz). */
     public function editor(string $schluessel)
     {
         abort_unless(isset(Webseite::FESTE_REITER[$schluessel]) || isset(Webseite::RECHTLICHES[$schluessel]), 404);
 
-        return view('admin.webseite-seite', $this->editorDaten($schluessel));
-    }
-
-    protected function editorDaten(string $schluessel, ?WebseiteSeite $seite = null): array
-    {
-        $fest = isset(Webseite::RECHTLICHES[$schluessel]) ? route(Webseite::RECHTLICHES[$schluessel][0]) : (isset(Webseite::FESTE_REITER[$schluessel]) ? route(Webseite::FESTE_REITER[$schluessel][0]) : null);
-
-        return [
-            'schluessel' => $schluessel,
-            'seite' => $seite,
-            'name' => $seite ? ($seite->titel ?: 'Neue Seite') : Webseite::seitenName($schluessel),
-            'vorschau' => $seite?->exists ? route('webseite.seite', $seite->slug) : $fest,
-            'bloecke' => $seite && ! $seite->exists ? collect() : WebseiteBlock::vonSeite($schluessel)->get(),
-            'meta' => Webseite::meta($schluessel),
-            'dateien' => $this->dateien(),
-        ];
-    }
-
-    protected function dateien()
-    {
-        return Dokument::with(['ressort', 'ordner'])->where('typ', 'datei')->orderBy('titel')->get();
+        return redirect(Webseite::seitenUrl($schluessel).'?gestalten=1&panel=seite');
     }
 
     public function seiteSpeichern(Request $request, ?WebseiteSeite $seite = null)
@@ -143,7 +123,7 @@ class WebseiteController extends Controller
         }
         Aktivitaet::protokolliere('webseite.seite', 'Seite «'.$seite->titel.'» der Webseite gespeichert');
 
-        return redirect()->route('admin.webseite.seite.bearbeiten', $seite)->with('erfolg', $seite->sichtbar ? 'Gespeichert. Die Seite ist auf der Webseite sichtbar.' : 'Gespeichert. Die Seite ist noch versteckt.');
+        return $this->gestalter('seite', '/'.$seite->slug)->with('erfolg', $seite->sichtbar ? 'Gespeichert. Die Seite ist auf der Webseite sichtbar.' : 'Gespeichert. Die Seite ist noch versteckt.');
     }
 
     public function seiteLoeschen(WebseiteSeite $seite)
@@ -154,7 +134,7 @@ class WebseiteController extends Controller
         $this->metaSetzen('seite-'.$seite->id, null);
         $seite->delete();
 
-        return redirect(route('admin.webseite').'#seiten')->with('erfolg', 'Seite «'.$seite->titel.'» gelöscht.');
+        return $this->gestalter('seiten', '/')->with('erfolg', 'Seite «'.$seite->titel.'» gelöscht.');
     }
 
     /** SEO-Titel und Beschreibung einer Seite. */
@@ -164,7 +144,7 @@ class WebseiteController extends Controller
         $daten = $request->validate(['seo_titel' => ['nullable', 'string', 'max:70'], 'seo_beschreibung' => ['nullable', 'string', 'max:160']]);
         $this->metaSetzen($schluessel, ['seo_titel' => trim((string) ($daten['seo_titel'] ?? '')), 'seo_beschreibung' => trim((string) ($daten['seo_beschreibung'] ?? ''))]);
 
-        return back()->with('erfolg', 'Angaben für Suchmaschinen gespeichert.');
+        return $this->gestalter('seite')->with('erfolg', 'Angaben für Suchmaschinen gespeichert.');
     }
 
     protected function metaSetzen(string $schluessel, ?array $wert): void
@@ -198,16 +178,42 @@ class WebseiteController extends Controller
         Einstellung::setze('webseite.social', collect(Webseite::SOCIAL)->map(fn ($v, $k) => trim((string) ($daten['social'][$k] ?? '')))->all());
         Aktivitaet::protokolliere('webseite.kopf', 'Kopf- und Fusszeile der Webseite geändert');
 
-        return redirect(route('admin.webseite').'#kopf')->with('erfolg', 'Kopf- und Fusszeile gespeichert.');
+        return $this->gestalter('kopf')->with('erfolg', 'Kopf- und Fusszeile gespeichert.');
     }
 
-    public function turnier(Request $request, Ausgabe $ausgabe)
+    /** Turnier der Webseite: eigene Angaben, unabhaengig vom OK-Tool. */
+    public function turnier(Request $request, ?WebseiteTurnier $turnier = null)
     {
-        $daten = $request->validate(['auf_webseite' => ['boolean'], 'webseite_text' => ['nullable', 'string', 'max:30000']]);
-        $text = \App\Support\Textformat::istHtml($daten['webseite_text'] ?? '') ? \App\Support\Textformat::bereinigen($daten['webseite_text']) : trim((string) ($daten['webseite_text'] ?? ''));
-        $ausgabe->update(['auf_webseite' => $request->boolean('auf_webseite'), 'webseite_text' => $text !== '' ? $text : null]);
+        if (filled($request->input('link'))) {
+            $request->merge(['link' => \App\Support\Textformat::linkNormalisieren($request->input('link'))]);
+        }
+        $daten = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'datum_von' => ['required', 'date'],
+            'datum_bis' => ['nullable', 'date', 'after_or_equal:datum_von'],
+            'halle' => ['nullable', 'string', 'max:120'],
+            'ort' => ['nullable', 'string', 'max:120'],
+            'adresse' => ['nullable', 'string', 'max:300'],
+            'text' => ['nullable', 'string', 'max:30000'],
+            'link' => ['nullable', 'url:http,https', 'max:300'],
+            'ausgabe_id' => ['nullable', 'integer'],
+        ], ['name.required' => 'Bitte einen Namen eingeben, z. B. Raiffeisen-Hallencup Altnau.', 'datum_von.required' => 'Bitte den ersten Turniertag wählen.',
+            'datum_bis.after_or_equal' => 'Der letzte Turniertag darf nicht vor dem ersten liegen.', 'link.url' => 'Der Link muss mit https:// oder http:// beginnen.']);
+        $text = \App\Support\Textformat::istHtml($daten['text'] ?? '') ? \App\Support\Textformat::bereinigen($daten['text']) : trim((string) ($daten['text'] ?? ''));
+        $werte = collect($daten)->except('text')->map(fn ($w) => is_string($w) ? (trim($w) !== '' ? trim($w) : null) : $w)->all()
+            + ['text' => $text !== '' ? $text : null, 'sichtbar' => $request->boolean('sichtbar')];
+        $neu = ! ($turnier && $turnier->exists);
+        $turnier = $neu ? WebseiteTurnier::create($werte) : tap($turnier)->update(collect($werte)->except('ausgabe_id')->all());
+        Aktivitaet::protokolliere('webseite.turnier', 'Turnier «'.$turnier->name.'» der Webseite gespeichert');
 
-        return redirect(route('admin.webseite').'#turniere')->with('erfolg', $ausgabe->titel.' gespeichert.');
+        return $this->gestalter('turniere')->with('erfolg', $turnier->name.' gespeichert.'.($turnier->sichtbar ? '' : ' Es ist versteckt.'));
+    }
+
+    public function turnierLoeschen(WebseiteTurnier $turnier)
+    {
+        $turnier->delete();
+
+        return $this->gestalter('turniere')->with('erfolg', $turnier->name.' von der Webseite gelöscht.');
     }
 
     public function sponsor(Request $request, ?Sponsor $sponsor = null)
@@ -235,7 +241,7 @@ class WebseiteController extends Controller
             $sponsor->update(['logo_pfad' => $datei->store('webseite/sponsoren', 'local'), 'logo_mime' => $datei->getMimeType()]);
         }
 
-        return redirect(route('admin.webseite').'#sponsoren')->with('erfolg', $sponsor->name.' gespeichert.');
+        return $this->gestalter('sponsoren')->with('erfolg', $sponsor->name.' gespeichert.');
     }
 
     public function sponsorLoeschen(Sponsor $sponsor)
@@ -245,14 +251,6 @@ class WebseiteController extends Controller
         }
         $sponsor->delete();
 
-        return redirect(route('admin.webseite').'#sponsoren')->with('erfolg', $sponsor->name.' gelöscht.');
-    }
-
-    public function download(Request $request, Dokument $dokument)
-    {
-        abort_unless($dokument->typ === 'datei', 404);
-        $dokument->update(['oeffentlich' => $request->boolean('oeffentlich')]);
-
-        return redirect(route('admin.webseite').'#downloads')->with('erfolg', $dokument->oeffentlich ? '«'.$dokument->titel.'» steht jetzt auf der Webseite.' : '«'.$dokument->titel.'» ist nicht mehr auf der Webseite.');
+        return $this->gestalter('sponsoren')->with('erfolg', $sponsor->name.' gelöscht.');
     }
 }

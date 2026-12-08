@@ -1,7 +1,7 @@
 {{-- Karte: Hallen der kommenden Turniere oder eine Adresse, mit Karte von OpenStreetMap, wenn Koordinaten da sind --}}
 @php
     if ($b->wert('quelle') === 'turniere') {
-        $orte = \App\Support\Bausteine::kommende()->pluck('halle')->filter()->unique('id')->map(fn ($h) => ['label' => \App\Support\Bausteine::text($b, 'halle'), 'name' => $h->name, 'adresse' => trim($h->adresse.(($h->ort && ! str_contains((string) $h->adresse, $h->ort)) ? "\n".$h->ort : '')), 'lat' => null, 'lon' => null])->values();
+        $orte = \App\Support\Bausteine::kommende()->filter(fn ($t) => filled($t->halle) || filled($t->adresse))->unique(fn ($t) => mb_strtolower(trim($t->halle.'|'.$t->ort.'|'.$t->adresse)))->map(fn ($t) => ['label' => \App\Support\Bausteine::text($b, 'halle'), 'name' => (string) $t->halle, 'adresse' => trim($t->adresse.(($t->ort && ! str_contains((string) $t->adresse, $t->ort)) ? "\n".$t->ort : '')), 'lat' => null, 'lon' => null])->values();
     } else {
         $orte = collect([['label' => trim((string) $b->wert('titel')) ?: 'Adresse', 'name' => trim((string) $b->wert('name')), 'adresse' => trim((string) $b->wert('adresse')),
             'lat' => is_numeric($b->wert('lat')) ? (float) $b->wert('lat') : null, 'lon' => is_numeric($b->wert('lon')) ? (float) $b->wert('lon') : null]])

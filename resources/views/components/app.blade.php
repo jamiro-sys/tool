@@ -34,7 +34,7 @@
         ['Personen', route('admin.personen'), 'ressorts', request()->routeIs('admin.personen')],
         ['Auswertung', route('auswertung'), 'auswertung', request()->routeIs('auswertung')],
         ['Übergaben', route('uebergaben.index'), 'uebergabe', request()->routeIs('uebergaben.*')],
-        ['Webseite', route('admin.webseite'), 'link', request()->routeIs('admin.webseite')],
+        ['Webseite', route('webseite.start').'?gestalten=1&panel=menu', 'link', request()->routeIs('admin.webseite')],
         ['System', route('admin.system'), 'server', request()->routeIs('admin.system', 'admin.logs')],
         ['Sicherungen', route('admin.sicherungen'), 'datenbank', request()->routeIs('admin.sicherungen')],
         ['Daten', route('admin.daten'), 'archiv', request()->routeIs('admin.daten')],

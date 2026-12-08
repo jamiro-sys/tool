@@ -86,6 +86,15 @@ class WebseiteBlock extends Model
                     WebseiteBild::loeschen($pfad);
                 }
             }
+            if ($b->typ === 'downloads') {
+                WebseiteDatei::aufraeumen();
+            }
+        });
+        // Aus einem Downloads-Baustein entfernte Dateien loeschen, wenn sie sonst nirgends stehen
+        static::saved(function (self $b) {
+            if ($b->typ === 'downloads' && $b->wasChanged('daten')) {
+                WebseiteDatei::aufraeumen();
+            }
         });
     }
 }

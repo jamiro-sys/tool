@@ -124,65 +124,57 @@
     @case('downloads')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel', 'max' => 120])
         @php
-            $gewaehlt = array_map('intval', $alt ? (array) old('daten.dokumente', []) : (array) $b->wert('dokumente', []));
+            $alleDateien = \App\Models\WebseiteDatei::orderBy('titel')->get();
+            $gewaehlt = array_map('intval', $alt ? (array) old('daten.dateien', []) : (array) $b->wert('dateien', []));
             $namen = $alt ? (array) old('daten.namen', []) : (array) $b->wert('namen', []);
-            $katalog = $dateien->map(fn ($d) => ['id' => $d->id, 'titel' => $d->titel, 'ort' => ($d->ordner ? $d->ordner->pfad() : ($d->ressort?->name ?? 'Allgemein')), 'endung' => $d->endung(), 'frei' => (bool) $d->oeffentlich])->values();
+            $katalog = $alleDateien->map(fn ($d) => ['id' => $d->id, 'titel' => $d->titel, 'endung' => $d->endung()])->values();
             $auswahl = collect($gewaehlt)->map(fn ($id) => $katalog->firstWhere('id', $id))->filter()->map(fn ($d) => $d + ['name' => (string) ($namen[(string) $d['id']] ?? $namen[$d['id']] ?? '')])->values();
-            $quelle = $alt ? old('daten.quelle', 'auswahl') : $b->wert('quelle', 'auswahl');
+            $grenzen = \App\Support\Bausteine::uploadGrenzen();
         @endphp
         <div class="sm:col-span-2" x-data="{
-                quelle: @js($quelle), auswahl: @js($auswahl), katalog: @js($katalog), suche: '', suchen: false,
-                get treffer() { const q = this.suche.toLowerCase(); return this.katalog.filter(d => !this.auswahl.some(a => a.id === d.id) && (!q || (d.titel + ' ' + d.ort).toLowerCase().includes(q))); },
+                auswahl: @js($auswahl), katalog: @js($katalog),
+                get andere() { return this.katalog.filter(d => !this.auswahl.some(a => a.id === d.id)); },
                 dazu(d) { this.auswahl.push({ ...d, name: '' }); },
                 weg(n) { this.auswahl.splice(n, 1); },
                 hoch(n) { if (n > 0) this.auswahl.splice(n - 1, 0, this.auswahl.splice(n, 1)[0]); },
                 runter(n) { if (n < this.auswahl.length - 1) this.auswahl.splice(n + 1, 0, this.auswahl.splice(n, 1)[0]); },
             }" data-downloads-editor>
-            <p class="feld-label">Welche Dateien?</p>
-            <div class="mb-3 grid gap-2 sm:grid-cols-2">
-                <label class="flex cursor-pointer items-start gap-2 border border-nacht/20 bg-white px-3 py-2 text-sm has-[:checked]:border-rot has-[:checked]:bg-rot/5"><input type="radio" name="daten[quelle]" value="auswahl" x-model="quelle" class="mt-0.5"> <span><b class="block">Eigene Auswahl</b><span class="text-xs text-beton">Dateien hier zusammenstellen</span></span></label>
-                <label class="flex cursor-pointer items-start gap-2 border border-nacht/20 bg-white px-3 py-2 text-sm has-[:checked]:border-rot has-[:checked]:bg-rot/5"><input type="radio" name="daten[quelle]" value="freigegeben" x-model="quelle" class="mt-0.5"> <span><b class="block">Alle freigegebenen</b><span class="text-xs text-beton">unter Admin > Webseite > Downloads</span></span></label>
-            </div>
+            <label class="feld-label" for="b{{ $b->id }}_neu">Dateien hochladen</label>
+            <input id="b{{ $b->id }}_neu" type="file" name="neue_dateien[]" multiple accept=".{{ implode(',.', \App\Support\Bausteine::DOWNLOAD_ENDUNGEN) }}" class="feld" data-max-anzahl="{{ min(20, $grenzen['anzahl']) }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
+            <p class="mt-1 text-xs text-beton">PDF, Bilder, Word, Excel, PowerPoint, Text, ZIP, bis {{ min(20, $grenzen['anzahl']) }} Dateien pro Mal, je höchstens {{ $grenzen['mb'] }} MB. Sie kommen beim Speichern ans Ende der Liste.</p>
+            @if ($alt) @error('neue_dateien')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @foreach ($errors->get('neue_dateien.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
 
-            <div x-show="quelle === 'auswahl'">
-                <p class="feld-label">In diesem Baustein (<span x-text="auswahl.length"></span>)</p>
-                <ol class="divide-y divide-nacht/5 border border-nacht/10 bg-white" data-download-auswahl>
-                    <template x-for="(d, n) in auswahl" :key="d.id">
-                        <li class="px-3 py-2">
-                            <input type="hidden" name="daten[dokumente][]" :value="d.id">
-                            <div class="flex items-start gap-2">
-                                <span class="mt-0.5 flex h-7 w-10 shrink-0 items-center justify-center bg-nacht text-[9px] font-extrabold uppercase text-white" x-text="d.endung.substring(0, 4)"></span>
-                                <span class="min-w-0 flex-1"><span class="block text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span><span class="block text-xs text-beton" x-text="d.ort"></span></span>
-                                <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="hoch(n)" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
-                                <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="runter(n)" :disabled="n === auswahl.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
-                                <button type="button" class="knopf-leise knopf-klein px-2 hover:text-rot" x-on:click="weg(n)" aria-label="Aus dem Baustein entfernen" title="Aus dem Baustein entfernen (bleibt in der Dateiablage)"><x-icon name="x" class="h-4 w-4" /></button>
-                            </div>
-                            <input type="text" :name="'daten[namen][' + d.id + ']'" x-model="d.name" maxlength="200" class="feld mt-1 min-h-[34px] py-1 text-xs" :placeholder="'Name auf der Webseite (leer = ' + d.titel + ')'" aria-label="Name auf der Webseite">
-                        </li>
-                    </template>
-                    <li x-show="auswahl.length === 0" class="px-3 py-3 text-xs text-beton">Noch keine Dateien. Unten aus der Dateiablage hinzufügen oder neu hochladen.</li>
-                </ol>
-
+            <p class="feld-label mt-4">In diesem Baustein (<span x-text="auswahl.length"></span>)</p>
+            <ol class="divide-y divide-nacht/5 border border-nacht/10 bg-white" data-download-auswahl>
+                <template x-for="(d, n) in auswahl" :key="d.id">
+                    <li class="px-3 py-2">
+                        <input type="hidden" name="daten[dateien][]" :value="d.id">
+                        <div class="flex items-start gap-2">
+                            <span class="mt-0.5 flex h-7 w-10 shrink-0 items-center justify-center bg-nacht text-[9px] font-extrabold uppercase text-white" x-text="d.endung.substring(0, 4)"></span>
+                            <span class="min-w-0 flex-1"><span class="block text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span></span>
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="hoch(n)" :disabled="n === 0" aria-label="Nach oben"><x-icon name="pfeil" class="h-4 w-4 -rotate-90" /></button>
+                            <button type="button" class="knopf-leise knopf-klein px-2" x-on:click="runter(n)" :disabled="n === auswahl.length - 1" aria-label="Nach unten"><x-icon name="pfeil" class="h-4 w-4 rotate-90" /></button>
+                            <button type="button" class="knopf-leise knopf-klein px-2 hover:text-rot" x-on:click="weg(n)" aria-label="Aus dem Baustein entfernen" title="Aus dem Baustein entfernen"><x-icon name="x" class="h-4 w-4" /></button>
+                        </div>
+                        <input type="text" :name="'daten[namen][' + d.id + ']'" x-model="d.name" maxlength="200" class="feld mt-1 min-h-[34px] py-1 text-xs" :placeholder="'Name auf der Webseite (leer = ' + d.titel + ')'" aria-label="Name auf der Webseite">
+                    </li>
+                </template>
+                <li x-show="auswahl.length === 0" class="px-3 py-3 text-xs text-beton">Noch keine Dateien. Oben hochladen.</li>
+            </ol>
+            <template x-if="andere.length">
                 <div class="mt-3 border border-nacht/10 bg-kreide p-3">
-                    <p class="feld-label">Aus der Dateiablage hinzufügen</p>
-                    <input type="search" x-model="suche" class="feld min-h-[38px] py-1 text-sm" placeholder="Suchen, z. B. Reglement" aria-label="Dateiablage durchsuchen">
-                    <ul class="mt-2 max-h-56 divide-y divide-nacht/5 overflow-y-auto border border-nacht/10 bg-white" data-download-katalog>
-                        <template x-for="d in treffer" :key="d.id">
+                    <p class="feld-label">Schon auf der Webseite (aus anderen Downloads)</p>
+                    <ul class="max-h-48 divide-y divide-nacht/5 overflow-y-auto border border-nacht/10 bg-white" data-download-katalog>
+                        <template x-for="d in andere" :key="d.id">
                             <li class="flex items-center gap-2 px-3 py-2">
-                                <span class="min-w-0 flex-1"><span class="block text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span><span class="block text-xs text-beton"><span x-text="d.ort"></span> | <span x-text="d.endung"></span></span></span>
+                                <span class="min-w-0 flex-1 text-sm font-bold [overflow-wrap:anywhere]" x-text="d.titel"></span>
                                 <button type="button" class="knopf-rahmen knopf-klein" x-on:click="dazu(d)"><x-icon name="plus" class="h-4 w-4" /> Hinzufügen</button>
                             </li>
                         </template>
-                        <li x-show="treffer.length === 0" class="px-3 py-3 text-xs text-beton" x-text="katalog.length === 0 ? 'Die Dateiablage ist noch leer.' : (suche ? 'Keine passende Datei.' : 'Alle Dateien sind schon im Baustein.')"></li>
                     </ul>
-                    <label class="feld-label mt-3 block" for="b{{ $b->id }}_neu">Oder neue Dateien hochladen</label>
-                    @php $grenzen = \App\Support\Bausteine::uploadGrenzen(); @endphp
-                    <input id="b{{ $b->id }}_neu" type="file" name="neue_dateien[]" multiple accept=".{{ implode(',.', \App\Support\Bausteine::DOWNLOAD_ENDUNGEN) }}" class="feld" data-max-anzahl="{{ min(20, $grenzen['anzahl']) }}" data-max-mb="{{ $grenzen['mb'] }}" data-max-total-mb="{{ $grenzen['total_mb'] }}">
-                    <p class="mt-1 text-xs text-beton">Kommen beim Speichern ans Ende der Liste und in die Dateiablage unter Allgemein / Webseite. PDF, Bilder, Word, Excel, PowerPoint, Text, ZIP, bis {{ min(20, $grenzen['anzahl']) }} Dateien pro Mal, je höchstens {{ $grenzen['mb'] }} MB.</p>
-                    @if ($alt) @error('neue_dateien')<p class="mt-1 text-xs text-rot">{{ $message }}</p>@enderror @foreach ($errors->get('neue_dateien.*') as $fehler)<p class="mt-1 text-xs text-rot">{{ $fehler[0] }}</p>@endforeach @endif
                 </div>
-                <p class="mt-2 text-xs text-beton">Dateien hier sind auf der Webseite herunterladbar, solange Seite und Baustein sichtbar sind. Entfernen nimmt sie nur aus dem Baustein, in der Dateiablage bleiben sie.</p>
-            </div>
+            </template>
+            <p class="mt-2 text-xs text-beton">Die Dateien gehören nur der Webseite, die Dateiablage im OK-Tool bleibt davon unberührt. Herunterladbar, solange Seite und Baustein sichtbar sind. Eine Datei, die in keinem Baustein mehr steht, wird gelöscht.</p>
         </div>
         @break
 
@@ -195,7 +187,7 @@
 
     @case('karte')
         <div class="contents" x-data="{ w: {quelle: @js((string) ($alt ? old('daten.quelle', $b->wert('quelle')) : $b->wert('quelle')))} }" x-on:change="const m = ($event.target.name || '').match(/^daten\[(\w+)\]$/); if (m && m[1] in w) w[m[1]] = $event.target.value">
-        @include('admin.bausteine._wahl', $p + ['k' => 'quelle', 'label' => 'Was zeigen?', 'optionen' => ['turniere' => 'Hallen der kommenden Turniere (automatisch)', 'adresse' => 'Eigene Adresse'], 'klasse' => 'sm:col-span-2'])
+        @include('admin.bausteine._wahl', $p + ['k' => 'quelle', 'label' => 'Was zeigen?', 'optionen' => ['turniere' => 'Hallen der kommenden Turniere (aus Webseite > Turniere)', 'adresse' => 'Eigene Adresse'], 'klasse' => 'sm:col-span-2'])
         <div class="contents" x-show="w.quelle === 'adresse'">
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Überzeile', 'max' => 120, 'platzhalter' => 'z.B. Parkplatz'])
         @include('admin.bausteine._feld', $p + ['k' => 'name', 'label' => 'Name', 'max' => 120, 'platzhalter' => 'z.B. Turnhalle Altnau'])
@@ -211,7 +203,7 @@
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel über den Karten', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Welche Turniere?', 'optionen' => ['kommende' => 'Kommende Turniere', 'beide' => 'Kommende und Resultate früherer', 'resultate' => 'Nur Resultate früherer']])
         @include('admin.bausteine._haken', $p + ['k' => 'band', 'label' => 'Rotes Band «Nächstes Turnier» darüber', 'klasse' => 'sm:col-span-2'])
-        <p class="text-xs text-beton sm:col-span-2">Datum, Halle, Text und Spielplan-Link kommen aus den Turnieren, unter Webseite > Turniere.</p>
+        <p class="text-xs text-beton sm:col-span-2">Datum, Halle, Text und Spielplan-Link erfasst du unter <button type="button" class="font-bold text-rot underline" x-on:click="$store.gestalten.zeige('turniere')" data-zu-panel="turniere">Webseite > Turniere</button>.</p>
         @break
 
     @case('countdown')
@@ -232,7 +224,7 @@
     @case('sponsoren')
         @include('admin.bausteine._feld', $p + ['k' => 'titel', 'label' => 'Titel (freiwillig)', 'max' => 120])
         @include('admin.bausteine._wahl', $p + ['k' => 'anzeige', 'label' => 'Darstellung', 'optionen' => ['band' => 'Logo-Band (alle gleich gross)', 'gross' => 'Hauptsponsor gross, weitere im Raster', 'gruppen' => 'Nach Gruppen wie fcmuensterlingen.ch']])
-        <p class="text-xs text-beton sm:col-span-2">Sponsoren, Logos und Gruppen (z. B. Co-Sponsoren, Ausrüster) pflegst du unter Webseite > Sponsoren.</p>
+        <p class="text-xs text-beton sm:col-span-2">Sponsoren, Logos und Gruppen (z. B. Co-Sponsoren, Ausrüster) pflegst du unter <button type="button" class="font-bold text-rot underline" x-on:click="$store.gestalten.zeige('sponsoren')" data-zu-panel="sponsoren">Webseite > Sponsoren</button>.</p>
         @break
 
     @case('kontakt')

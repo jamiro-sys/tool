@@ -14,7 +14,7 @@ class Inhalte
 {
     /** Reihenfolge: abhaengige Tabellen zuerst. */
     public const TABELLEN = [
-        'notifications', 'webseite_seite_dokument', 'webseite_seiten', 'sponsoren', 'auswahllisten', 'verknuepfungen', 'kennzahlen', 'kassen', 'einkauf_posten', 'produkte', 'material_einsatz', 'material', 'versandprotokoll', 'rundmeldungen', 'aktivitaeten',
+        'notifications', 'webseite_seite_dokument', 'webseite_seiten', 'webseite_turniere', 'webseite_dateien', 'sponsoren', 'auswahllisten', 'verknuepfungen', 'kennzahlen', 'kassen', 'einkauf_posten', 'produkte', 'material_einsatz', 'material', 'versandprotokoll', 'rundmeldungen', 'aktivitaeten',
         'uebergaben', 'wissen', 'dokumente', 'ordner', 'kontakte', 'erkenntnisse', 'kommentare',
         'saison_uebernahmen', 'aufgaben', 'vorlage_versionen', 'turnier_vorlage', 'vorlagen', 'ausgaben', 'turniere', 'hallen',
         'ressort_user', 'ressorts',

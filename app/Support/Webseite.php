@@ -6,7 +6,7 @@ use App\Models\Einstellung;
 use App\Models\WebseiteSeite;
 use Illuminate\Support\Collection;
 
-/** Texte, Reiter, Titelbild und Ankuendigung der oeffentlichen Turnierwebseite (gepflegt unter Admin > Webseite). */
+/** Texte, Reiter, Titelbild und Ankuendigung der oeffentlichen Turnierwebseite (gepflegt im Gestalter). */
 class Webseite
 {
     public const TEXTE = [

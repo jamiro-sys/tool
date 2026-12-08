@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Dokument;
 use App\Models\Einstellung;
 use App\Models\Sponsor;
 use App\Models\WebseiteBlock;
@@ -136,11 +135,10 @@ class WebseitePruefungTest extends OkTestCase
     public function test_download_mit_eigenem_namen_und_verwendung(): void
     {
         Storage::fake('local');
-        Storage::disk('local')->put('dokumente/r.pdf', '%PDF qq');
-        $d = Dokument::create(['titel' => 'reglement_v3_final', 'typ' => 'datei', 'pfad' => 'dokumente/r.pdf', 'original_name' => 'r.pdf', 'mime' => 'application/pdf', 'user_id' => $this->admin()->id]);
+        Storage::disk('local')->put('webseite/dateien/r.pdf', '%PDF qq');
+        $d = \App\Models\WebseiteDatei::create(['titel' => 'reglement_v3_final', 'pfad' => 'webseite/dateien/r.pdf', 'original_name' => 'r.pdf', 'mime' => 'application/pdf']);
         $b = $this->block('infos', 'downloads');
-        $this->speichern($b, ['quelle' => 'auswahl', 'dokumente' => [$d->id], 'namen' => [$d->id => 'Reglement Hallencup']])->assertSessionHasNoErrors();
-        $this->actingAs($this->admin())->get(route('admin.webseite'))->assertSee('Im Baustein auf: Infos');
+        $this->speichern($b, ['dateien' => [$d->id], 'namen' => [$d->id => 'Reglement Hallencup']])->assertSessionHasNoErrors();
         auth()->logout();
         $this->get('/infos')->assertSee('?name=Reglement%20Hallencup', false);
         $antwort = $this->get(route('webseite.download', $d).'?name=Reglement%20Hallencup')->assertOk();
@@ -153,12 +151,16 @@ class WebseitePruefungTest extends OkTestCase
     public function test_sponsor_fehler_bleiben_beim_richtigen_formular(): void
     {
         $s = Sponsor::create(['name' => 'Bank QQ']);
-        $this->actingAs($this->admin())->from(route('admin.webseite'))->post(route('admin.webseite.sponsor', $s), ['_sponsor' => $s->id, 'name' => 'Bank QQ', 'url' => 'kein link'])->assertSessionHasErrors('url');
-        $html = $this->actingAs($this->admin())->get(route('admin.webseite'))->getContent();
-        // Das Formular dieses Sponsors ist offen, das neue nicht
-        $this->assertMatchesRegularExpression('/x-data="\\{ auf: true \\}"[^>]*>\\s*<div class="flex flex-wrap items-center justify-between gap-3">\\s*<div class="flex items-center gap-3">\\s*<span[^>]*>kein Logo/', $html);
-        $this->actingAs($this->admin())->from(route('admin.webseite'))->post(route('admin.webseite.sponsor'), ['_sponsor' => 'neu', 'name' => '', 'url' => 'https://neu.ch'])->assertSessionHasErrors('name');
-        $this->actingAs($this->admin())->get(route('admin.webseite'))->assertSee('value="https://neu.ch"', false);
+        $gestalter = url('/sponsoren?gestalten=1&panel=sponsoren');
+        $this->actingAs($this->admin())->from($gestalter)->post(route('admin.webseite.sponsor', $s), ['_sponsor' => $s->id, '_panel' => 'sponsoren', 'name' => 'Bank QQ', 'url' => 'kein link'])
+            ->assertSessionHasErrors('url')->assertRedirect($gestalter);
+        $html = $this->actingAs($this->admin())->get($gestalter)->getContent();
+        // Feld Sponsoren ist offen, darin das Formular dieses Sponsors, das neue nicht
+        $this->assertStringContainsString("panel: 'sponsoren'", $html);
+        $this->assertMatchesRegularExpression('/<li x-data="\{ auf: true \}">\s*<button[^>]*>\s*<span class="flex min-w-0 items-center gap-3">\s*<span[^>]*>kein Logo/', $html);
+        $this->assertMatchesRegularExpression('/data-neuer-sponsor|x-data="\{ auf: false \}" data-neuer-sponsor/', $html);
+        $this->actingAs($this->admin())->from($gestalter)->post(route('admin.webseite.sponsor'), ['_sponsor' => 'neu', '_panel' => 'sponsoren', 'name' => '', 'url' => 'https://neu.ch'])->assertSessionHasErrors('name');
+        $this->actingAs($this->admin())->get($gestalter)->assertSee('value="https://neu.ch"', false)->assertSee('data-fehler', false);
     }
 
     public function test_handy_vorschau_ohne_gestalten_knopf_und_grenzen_angezeigt(): void
@@ -366,9 +368,7 @@ class WebseitePruefungTest extends OkTestCase
         \Illuminate\Support\Facades\Http::assertSentCount(1);
 
         // Am Turniertag: Hinweis statt leerem Baustein
-        $halle = \App\Models\Halle::create(['name' => 'Halle QQ', 'ort' => 'Altnau', 'adresse' => 'Schulweg 1']);
-        \App\Models\Ausgabe::create(['turnier_id' => \App\Models\Turnier::where('kurz', 'DEZ')->value('id'), 'halle_id' => $halle->id, 'saison' => '2030/31', 'titel' => 'Dez QQ',
-            'datum_von' => today(), 'datum_bis' => today()->addDay(), 'status' => 'planung', 'auf_webseite' => true]);
+        \App\Models\WebseiteTurnier::create(['name' => 'Dez QQ', 'halle' => 'Halle QQ', 'ort' => 'Altnau', 'datum_von' => today(), 'datum_bis' => today()->addDay()]);
         $c = $this->block('infos', 'countdown');
         $this->speichern($c, ['titel' => 'Bis zum Anpfiff', 'ziel' => 'naechstes']);
         auth()->logout();

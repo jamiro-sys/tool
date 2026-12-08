@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Ausgabe extends Model
 {
+    use \App\Models\Concerns\Turnierdatum;
+
     protected $table = 'ausgaben';
 
     public const STATUS = [
@@ -69,41 +71,6 @@ class Ausgabe extends Model
         return (int) now()->startOfDay()->diffInDays($this->datum_von->copy()->startOfDay(), false);
     }
 
-    public function datumText(): string
-    {
-        $von = $this->datum_von;
-        $bis = $this->datum_bis;
-        if ($bis && ! $bis->isSameDay($von)) {
-            if ($von->month === $bis->month) {
-                return $von->format('j.').'/'.$bis->locale('de_CH')->isoFormat('D. MMMM YYYY');
-            }
-
-            return $von->locale('de_CH')->isoFormat('D. MMMM').' bis '.$bis->locale('de_CH')->isoFormat('D. MMMM YYYY');
-        }
-
-        return $von->locale('de_CH')->isoFormat('D. MMMM YYYY');
-    }
-
-    /** Fuer die Webseite, z. B. "Sa/So, 5./6. Dezember 2026" oder "Sa, 5. Dezember 2026". */
-    public function webseiteDatum(): string
-    {
-        $tage = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-        $von = $this->datum_von;
-        $bis = $this->datum_bis;
-        if ($bis && ! $bis->isSameDay($von)) {
-            // Zwei Tage: "Sa/So, 5./6. Dezember 2026"; drei und mehr: "Fr bis So, 4. bis 6. Dezember 2026"
-            if ($von->copy()->addDay()->isSameDay($bis)) {
-                return $tage[$von->dayOfWeek].'/'.$tage[$bis->dayOfWeek].', '.$this->datumText();
-            }
-            $ende = $bis->locale('de_CH')->isoFormat('D. MMMM YYYY');
-            $anfang = $von->month === $bis->month ? $von->format('j.') : ($von->year === $bis->year ? $von->locale('de_CH')->isoFormat('D. MMMM') : $von->locale('de_CH')->isoFormat('D. MMMM YYYY'));
-
-            return $tage[$von->dayOfWeek].' bis '.$tage[$bis->dayOfWeek].', '.$anfang.' bis '.$ende;
-        }
-
-        return $tage[$von->dayOfWeek].', '.$this->datumText();
-    }
-
     /** Link zu Spielplan und Resultaten (turnieragenda.ch), falls am Turnier hinterlegt. */
     public function spielplanLink(): ?Verknuepfung
     {
@@ -114,12 +81,6 @@ class Ausgabe extends Model
     public function scopeAufWebseite(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
     {
         return $q->where('auf_webseite', true);
-    }
-
-    /** Noch nicht vorbei (letzter Turniertag heute oder spaeter). */
-    public function istVorbei(): bool
-    {
-        return ($this->datum_bis ?? $this->datum_von)->lt(today());
     }
 
     /** Fortschritt ohne entfallene Aufgaben. */
